@@ -1,0 +1,19 @@
+# Environment
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+
+# Frozen OSM graphs and experiment outputs (regenerate via experiments/fetch_data.py)
+data/
+results/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+
+# OSMnx HTTP cache
+cache/

@@ -219,3 +219,28 @@ Compare:
 ## Primary Research Question
 
 > Can a coordinate-based routing scheme using local geometric decisions, augmented by backtracking and potentially hyperbolic embeddings, find near-optimal routes while exploring significantly fewer nodes than traditional shortest-path algorithms on realistic road networks?
+
+---
+
+## Stack Decisions (Finalized 2026-06-10)
+
+These supersede the "Recommended Software Stack" section above where they differ.
+
+**Environment:** uv-managed project on Windows, Python pinned to 3.13 (`.python-version`). No conda, no WSL.
+
+**Runtime dependencies:** networkx, numpy, scipy, pandas, matplotlib, osmnx, pyvis. Dev: pytest, ruff, jupyter, ipykernel.
+
+**Dropped from the original recommendation:**
+
+- **graph-tool** — does not install on Windows at all (no pip wheels; conda packages are Linux/macOS only).
+- **igraph** — deferred indefinitely. All routers are pure-Python loops over neighbors, so a C graph core doesn't speed them up; revisit only if city graphs become too slow to load or hold in memory.
+- **Geoopt / HyPLL** — both require PyTorch (~2.5 GB) for what routing actually needs: a Poincaré-disk distance formula and a bearing formula (~50 lines of NumPy) plus constructive embeddings (Sarkar's spanning-tree construction). Geoopt re-enters only if optimization-based embeddings prove necessary in Phase 4.
+- **PyVis as primary viz** — demoted to optional toy-graph inspector for Phase 1–2; it renders via vis.js and becomes unusable beyond a few thousand edges. Matplotlib (plus `osmnx.plot`) handles road networks, route overlays, Poincaré-disk figures, and metric charts.
+
+**Methodology baked into the stack:**
+
+- All algorithms (Dijkstra, A*, greedy, greedy+backtracking, hyperbolic variants) are implemented in-repo over one shared adjacency-dict substrate (`src/compass/graph.py`), so **nodes explored** — the primary metric — is implementation-independent. Wall time is secondary. networkx's Dijkstra is used only as a correctness oracle in tests, never as a benchmark.
+- Road networks are downloaded **once** via `experiments/fetch_data.py`, simplified, and frozen as GraphML in `data/` (gitignored). Experiments load only frozen files, so results stay reproducible as OpenStreetMap changes.
+- Experiment scripts take a fixed random seed; results go to `results/` as CSV (one row per query × algorithm), analyzed with pandas. Notebooks only read results and make figures.
+
+**Layout:** `src/compass/{graph.py, routing/, geometry/, embedding/, metrics.py}`, `experiments/`, `notebooks/`, `tests/`, `data/`, `results/`.
