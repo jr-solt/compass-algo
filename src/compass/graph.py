@@ -45,6 +45,32 @@ def from_networkx(graph: nx.Graph, weight: str = "weight") -> Substrate:
     return Substrate(adj=adj, coords=coords)
 
 
+def from_osm_graphml(path) -> Substrate:
+    """Load a frozen OSMnx GraphML file into the shared substrate.
+
+    Keeps the largest strongly connected component (so every query is
+    answerable on the directed road graph), projects to a metric CRS so
+    coordinates are in meters, uses edge ``length`` as weight, and collapses
+    parallel edges to the shortest. Imported lazily: osmnx is heavy.
+    """
+    import osmnx as ox
+
+    graph = ox.load_graphml(path)
+    largest = max(nx.strongly_connected_components(graph), key=len)
+    graph = ox.project_graph(graph.subgraph(largest).copy())
+
+    adj: dict = {node: {} for node in graph.nodes}
+    for u, v, data in graph.edges(data=True):
+        w = float(data["length"])
+        if v not in adj[u] or w < adj[u][v]:
+            adj[u][v] = w
+    coords = {
+        node: np.array([data["x"], data["y"]], dtype=float)
+        for node, data in graph.nodes(data=True)
+    }
+    return Substrate(adj=adj, coords=coords)
+
+
 def toy_geometric_graph(n: int = 50, radius: float = 0.25, seed: int = 42) -> nx.Graph:
     """Connected random geometric graph with Euclidean edge weights.
 

@@ -353,9 +353,49 @@ better coordinates speed up every consumer, not just greedy.
 ### Roadmap status
 
 - Phase 1 (baseline): **done**. Phase 2 (layout embeddings): **done**.
-- Phase 3 next: freeze city graphs via `experiments/fetch_data.py`; bridge
-  embedding = landmark/pivot MDS (KK-quality at linear-ish cost); watch
-  whether the KK effect survives approximation, whether the log dial finally
-  differentiates, and backtracking frequency on real topology.
+- Phase 3 (real roads): **done — negative results, see below.**
 - Phase 4 amended: hyperbolic (NumPy Poincare math + Sarkar construction) on
   road networks **and scale-free graphs**.
+
+### Phase 3 results (2026-06-10) — Athens, 8,343-node SCC, 300 queries
+
+Frozen via `fetch_data.py` (point query, 3 km radius); directed largest SCC,
+projected coords in meters; landmark MDS preprocessing 0.2s (k=16) / 0.9s (k=64).
+
+| algorithm | success | explored | stretch | backtracks | ms |
+|---|---|---|---|---|---|
+| Dijkstra | 100% | 4119 | 1.00 | 0 | 4.8 |
+| A* (true coords) | 100% | 983 | 1.00 | 0 | 5.1 |
+| greedy-dial (true) | 22.3% | 41 | 1.27 | 0 | 0.3 |
+| backtrack-dial (true) | 100% | 194 | 2.11 | 61.4 | 1.5 |
+| greedy-dial (lmds16) | 2.7% | 24 | — | 0 | 0.1 |
+| backtrack-dial (lmds16) | 100% | 1325 | 6.93 | 924 | 10.5 |
+| greedy-dial (lmds64) | 3.0% | 25 | — | 0 | 0.2 |
+| backtrack-dial (lmds64) | 100% | 1415 | 6.85 | 989 | 10.5 |
+| greedy-blend lin / log (true) | 25.7% / 26.0% | 43 | 1.22/1.23 | 0 | 0.5 |
+
+**Findings:**
+
+1. **Pure greedy collapses on real roads: 22% success on true coordinates**
+   (vs ~89% on sparse toys). One-way streets and irregular topology create
+   local minima everywhere. Backtracking still rescues to 100% but at
+   stretch 2.11 — not near-optimal.
+2. **The KK effect did NOT survive landmark approximation — it inverted.**
+   LMDS coordinates (2.7-3% greedy success, stretch ~6.9 after backtracking)
+   are far *worse* than raw geometry. Likely cause: LMDS fits global shape
+   from k distance columns but scrambles *local* neighborhoods, and greedy
+   routing lives or dies on local monotonicity. KK's toy-graph win came from
+   optimizing all pairwise distances including local ones — exactly the part
+   the approximation discards. Risk #2 of the honest assessment realized.
+3. **Clock blend + log dial: confirmed negative result at scale.** Blend
+   lifts success 22.3% -> 26%, log == linear (1.22 vs 1.23). Recorded as
+   agreed.
+4. **A* on raw coordinates is the standout: optimal, 4x less exploration
+   than Dijkstra, zero preprocessing.** On planar road networks with honest
+   geometry, the straight-line heuristic is simply hard to beat.
+
+**Open directions for reassessment:** local-stress refinement on top of LMDS
+(fix neighborhoods, keep scalability); higher-dimensional embeddings (local
+fidelity is much easier in 4-8D; distance routing generalizes, bearings
+don't); hybrid greedy-with-A*-fallback; hyperbolic on scale-free graphs
+(Phase 4) where geometry-vs-hierarchy actually differs.
