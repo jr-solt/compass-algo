@@ -244,3 +244,118 @@ These supersede the "Recommended Software Stack" section above where they differ
 - Experiment scripts take a fixed random seed; results go to `results/` as CSV (one row per query × algorithm), analyzed with pandas. Notebooks only read results and make figures.
 
 **Layout:** `src/compass/{graph.py, routing/, geometry/, embedding/, metrics.py}`, `experiments/`, `notebooks/`, `tests/`, `data/`, `results/`.
+
+---
+
+## Clock Routing Concept (added 2026-06-10)
+
+Idea: each node carries a clock face; 12 o'clock anchored north, degrees from 12
+encode distance (0 deg = arrived, 180 deg = y, the largest conceivable distance).
+Neighbors are ranked by clock position toward the destination.
+
+**Resolution after discussion.** The dial as defined is a pure distance gauge:
+position on it is determined by distance alone, so direction drops out, and any
+monotone calibration (linear, log) preserves rankings — pure dial routing is
+exactly greedy distance routing. What survives as the clock's real content is a
+**unit system**: putting remaining distance (dial degrees) and direction error
+(bearing degrees) into the same currency so they can be blended:
+
+    score = alpha * dial(distance_to_target) + beta * direction_error    [degrees + degrees]
+
+alpha/beta then have a graph-independent meaning. Implemented as
+`clock_score(alpha, beta, y, scale)` in `src/compass/routing/clock.py`, with y
+calibrated by `approx_diameter` (graph space) or `coords_diameter` (embedding
+space), and linear/log dial scales. Corners recover angle-only (alpha=0) and
+distance-only (beta=0) exactly (tested).
+
+**Measured:** the blend is a modest win on true coordinates (stretch 1.10 at
+w=0.25-0.75 vs 1.13/1.11 at the corners) and no win on Kamada-Kawai coordinates
+(dial-only is best when embedding distance is a near-perfect graph-distance
+proxy). Log and linear dials are indistinguishable at unit scale (log1p is
+near-linear there); the log dial remains untested at scales where it could
+matter (city graphs, hyperbolic). If Phase 3 also shows no blend effect, record
+it as a negative result.
+
+---
+
+## Progress Log & Findings (2026-06-10)
+
+### Implemented
+
+- Shared substrate (`graph.py`): adjacency dicts + coords; `toy_geometric_graph`
+  (seeded, connected, weights = Euclidean distances).
+- Routers (all return `RouteResult(path, cost, nodes_explored, success, backtracks)`):
+  Dijkstra (oracle-tested vs networkx), A* (coordinate heuristic), greedy
+  (pluggable scoring: angle / distance / blended / clock), greedy+backtracking
+  (score-ordered DFS, complete).
+- Embeddings (`embedding/layouts.py`): Kamada-Kawai (distance-respecting),
+  spring (topology-only; weights deliberately ignored — spring treats weight as
+  attraction strength, inverse of distance semantics).
+- 31 passing tests incl. trap-graph local-minimum case; experiments write CSVs
+  to `results/`.
+
+### Findings (toy graphs: random geometric, n=60-100, 3 seeds x 200 queries)
+
+**Phase 1 baseline (sparse, n=100, r=0.15, true coords):**
+
+| algorithm | success | explored | stretch |
+|---|---|---|---|
+| Dijkstra | 100% | 46.0 | 1.00 |
+| A* | 100% | 15.7 | 1.00 |
+| greedy (distance) | 89.3% | 7.7 | 1.13 |
+| greedy+backtrack | 100% | 9.7 | 1.20 |
+
+- Greedy fails ~11-13% on sparse graphs (structural dead ends); no scoring
+  blend fixes that — only backtracking does (scoring buys quality, memory buys
+  completeness).
+- Angle-only scoring zigzags (stretch up to 1.6 on long queries); distance and
+  blended scoring tame it.
+
+**Phase 2 headline — manufactured coordinates beat ground truth:**
+
+| coords (sparse graphs) | greedy success | stretch | explored |
+|---|---|---|---|
+| Kamada-Kawai | **99.7%** | **1.07** | 7.3 |
+| true positions | 89.3% | 1.13 | 7.7 |
+| spring (topology-only) | 81.7% | 1.41 | 10.5 |
+
+KK optimizes embedding distance to match shortest-path distance — the quantity
+routing needs — so it cannot "lie about reachability" the way physical
+positions can. Direct evidence for the core thesis. The effect also transfers
+to A*: the KK heuristic settles 10.5 nodes vs 15.7 with true coordinates —
+better coordinates speed up every consumer, not just greedy.
+
+### Honest assessment (recorded 2026-06-10)
+
+1. **Scale risk:** all results are n=60-100. Dijkstra exploring 46 nodes is not
+   a problem worth solving; nothing is proven until Phase 3 scale.
+2. **The headline depends on an embedding that doesn't scale.** KK needs
+   all-pairs shortest paths. Phase 3 must use landmark/pivot MDS; if the KK
+   effect is fragile to that approximation, the best finding evaporates.
+   Biggest single risk.
+3. **Friendly test bed:** random geometric graphs are built from geometry —
+   the easiest case for geometric routing. Road networks should transfer
+   (planar, geometric); non-geometric networks are untested.
+4. **Phase 4 mismatch:** hyperbolic embeddings pay off on hierarchical,
+   exponentially-expanding networks; road networks are nearly flat planar
+   grids — close to the worst case. **Roadmap amendment: add scale-free
+   graphs (e.g. Barabasi-Albert) to Phase 4** so hyperbolic routing is tested
+   where it can plausibly win.
+5. **A* reframes the claim:** "4-8x fewer nodes than Dijkstra" is really
+   "~30% fewer than A* for ~7% worse routes." Real, but tighter. Production
+   route planners (contraction hierarchies) are not the competition; the
+   defensible framing is scientific (how much routing information can
+   coordinates carry?) plus the protocol angle (greedy+backtrack needs only
+   packet-local state; A*/Dijkstra need a global queue).
+6. Statistical rigor is informal so far (3 seeds x 200 queries, no CIs); add
+   intervals when results start to matter.
+
+### Roadmap status
+
+- Phase 1 (baseline): **done**. Phase 2 (layout embeddings): **done**.
+- Phase 3 next: freeze city graphs via `experiments/fetch_data.py`; bridge
+  embedding = landmark/pivot MDS (KK-quality at linear-ish cost); watch
+  whether the KK effect survives approximation, whether the log dial finally
+  differentiates, and backtracking frequency on real topology.
+- Phase 4 amended: hyperbolic (NumPy Poincare math + Sarkar construction) on
+  road networks **and scale-free graphs**.
