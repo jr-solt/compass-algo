@@ -17,15 +17,25 @@ from collections.abc import Callable
 
 import numpy as np
 
-from compass.geometry.euclidean import angle_diff, bearing, distance
+from compass.geometry.euclidean import distance
 from compass.routing import RouteResult
 
 ScoreFn = Callable[[np.ndarray, np.ndarray, np.ndarray], float]
 
 
 def angle_score(current: np.ndarray, neighbor: np.ndarray, target: np.ndarray) -> float:
-    """Deviation between the bearing to the neighbor and the bearing to the target."""
-    return angle_diff(bearing(current, neighbor), bearing(current, target))
+    """Angle in [0, pi] between the step direction and the direction to the target.
+
+    Dimension-agnostic: in 2D this is exactly the bearing difference; in
+    stacked/higher-dimensional coordinates it is the angle between the
+    difference vectors. Degenerate (zero-length) directions score 0.
+    """
+    u = neighbor - current
+    v = target - current
+    norm = float(np.linalg.norm(u)) * float(np.linalg.norm(v))
+    if norm == 0.0:
+        return 0.0
+    return float(np.arccos(np.clip(float(np.dot(u, v)) / norm, -1.0, 1.0)))
 
 
 def distance_score(current: np.ndarray, neighbor: np.ndarray, target: np.ndarray) -> float:

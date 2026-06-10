@@ -399,3 +399,159 @@ projected coords in meters; landmark MDS preprocessing 0.2s (k=16) / 0.9s (k=64)
 fidelity is much easier in 4-8D; distance routing generalizes, bearings
 don't); hybrid greedy-with-A*-fallback; hyperbolic on scale-free graphs
 (Phase 4) where geometry-vs-hierarchy actually differs.
+
+### Phase 3b: clock coordinates (2026-06-11) - Athens, same 300 queries
+
+User-proposed coordinate generator, tailor-made for the clock/compass model
+(`src/compass/embedding/clock_coords.py`, `experiments/phase3b_clock.py`):
+
+- **Information model: strictly local.** Each node senses only the compass
+  bearing to its neighbors (a clock reading); no edge lengths, no global
+  positions. Reverse traversal is free (bearing +/- 180), and "do not return
+  to the previous node unless backtracking" is the existing visited-set.
+- **Construction: one BFS pass, O(V+E).** Random root at (0,0); each newly
+  reached neighbor placed at parent + unit step in the sensed bearing.
+  First placement wins. 0.03s on Athens vs 0.2-0.9s LMDS - 30x cheaper, and
+  the only generator here that needs no shortest-path computations at all.
+- Where edge lengths are uniform this reproduces the true map exactly up to
+  scale (verified by test on a grid). Where they vary, loops fail to close
+  and positions drift ("cluttering", anticipated; multi-D untangling is the
+  planned follow-up).
+
+| algorithm | success | explored | stretch | backtracks | ms |
+|---|---|---|---|---|---|
+| greedy-angle (true) | 25.7% | 43 | 1.23 | 0 | 0.2 |
+| backtrack-angle (true) | 100% | 188 | 1.81 | 76.5 | 1.2 |
+| greedy-angle (clock, 3 roots) | 6.3-9.7% | 31-34 | 1.24-1.50 | 0 | 0.2 |
+| backtrack-angle (clock, 3 roots) | 100% | 452-731 | 3.33-6.44 | 260-442 | 3-5 |
+| greedy-dial (clock, 3 roots) | 6.0-9.3% | 28-32 | 1.26-1.61 | 0 | 0.2 |
+| backtrack-dial (clock, 3 roots) | 100% | 527-703 | 3.49-5.06 | 293-408 | 4-5 |
+
+(true-coords dial baselines repeat phase3 exactly; full data in
+`results/phase3b_clock.csv`)
+
+**Findings:**
+
+1. **Clock coords beat LMDS roughly 3x on every axis** (6-10% vs 2.7-3%
+   greedy success; backtrack stretch 3.3-6.4 vs ~6.9; ~500-700 vs ~1400
+   explored) at 1/30th the preprocessing. The local-information,
+   linear-time approach is strictly better than the global-approximation
+   approach for this consumer.
+2. **But still 3x below true coordinates** (6-10% vs 25.7%), and root
+   choice matters (r0 vs r1: backtrack stretch 3.3 vs 6.4).
+3. **Drift diagnosis inverted expectations** (`diag_clock_drift.py`):
+   bearing-to-target error is *smallest for far targets* (median 2.3 deg,
+   farthest quartile) and *largest for near ones* (median 8.8, 90th pct
+   33.7, nearest quartile); adjacent-pair bearings are exact (tree edges by
+   construction). Loop-closure residual is roughly constant in absolute
+   terms, so its angular effect scales as 1/distance: clock coords give
+   near-perfect long-haul direction but a noisy endgame, and greedy dies in
+   the endgame (arrival requires resolving individual streets). Mirror image
+   of LMDS, which had the global shape and scrambled neighborhoods - clock
+   has exact local structure and noisy mid-range placement.
+4. **New baseline finding: angle score beats the dial on real roads.**
+   On true coords: 25.7% vs 22.3% greedy success and backtrack stretch
+   1.81 vs 2.11, matching the blend numbers from phase 3. The user's
+   protocol rule ("directionally closest wins, NOT shortest") is the right
+   score on road networks; pure remaining-distance is the weaker consumer.
+
+**Implication for the reassessment:** the two failures are complementary -
+LMDS lacks local fidelity, clock coords lack global consistency at short
+range. The natural hybrid: clock-BFS as O(V+E) initialization, then local
+stress refinement (or landmark anchoring) to close loops; and/or the
+already-planned move to more dimensions to untangle the cluttering.
+
+### Phase 3b corrected (2026-06-11): the dial reading is the spec
+
+**Interpretation correction.** The section above implemented the clock as
+compass *bearings* - my reading, not the spec. Per the user: **degrees in
+the graph are real-world distance** (0 deg = zero, 180 deg = y = largest
+distance between two connected nodes, i.e. the longest edge); geographic
+direction is deliberately ignored and reserved as *extra dimensions for
+Phase 4*. Implemented as `clock_dial_coords` (`cdial`): same one-pass BFS
+and unit steps, but each step's direction is the edge's distance-dial
+angle measured clockwise from 12 o'clock. Notable: it needs **edge weights
+only - no geometry at all**, the only such generator in the project. The
+bearing version stays as the comparison variant (`cbear`).
+
+Athens, same 300 queries, 3 roots, linear and log dials
+(`results/phase3b_clock.csv`):
+
+| coords | greedy success | backtrack stretch | backtrack explored |
+|---|---|---|---|
+| true | 22.3-25.7% | 1.81-2.11 | ~190 |
+| cbear (bearing variant) | 6.0-9.7% | 3.3-6.4 | 452-731 |
+| lmds16/64 (phase 3) | 2.7-3.0% | ~6.9 | ~1,400 |
+| **cdial linear** | **0.3-2.0%** | **18-21** | **2,310-2,715** |
+| **cdial log** | **0.7-1.7%** | **17-20** | **2,548-2,775** |
+
+**Findings (negative result, recorded as agreed):**
+
+1. **Distance-dial coordinates carry almost no routing information in 2D:**
+   worst of every embedding tested - below LMDS on all axes. Greedy is
+   near-blind (~1%), and backtracking degenerates toward exhaustive search
+   (~2,600 of 8,343 nodes explored, stretch ~19).
+2. **Calibration was a symptom, not the cause.** Diagnostic
+   (`diag_dial_spread.py`): median street 55 m vs y = 1,025 m puts half of
+   all edges under 10 deg on the dial, every step points near 12 o'clock,
+   and the embedding collapses to a 20:1 ribbon. But the log dial (median
+   edge swings to ~104 deg) spreads the ribbon and routing does not improve
+   (0.7-1.7%). The deeper issue: a node's position is the *signature of the
+   edge-length sequence* along its BFS-tree path. Graph-adjacent nodes
+   reached by different branches get unrelated signatures, and unrelated
+   nodes get similar ones - embedding distance/direction does not encode
+   graph proximity, which is the one thing greedy consumes.
+3. **In 1-2D the dial discards both signals.** The bearing variant at least
+   preserves direction (6-10%); true coords preserve both (22-26%). The
+   concept's stated escape hatch - *more dimensions* - is exactly where
+   this is headed for Phase 4: dial-as-radial-coordinate plus bearings as
+   extra dimensions, rather than dial-as-the-only-geometry.
+
+### Phase 3c (2026-06-11): 4D hybrid - geography + dial at 50/50
+
+Per spec: each node carries its geographic position (projected lon/lat,
+meters) AND its clock-dial position, stacked into 4D
+(`compass.embedding.compose.stack_coords`). Each block is centered and
+normalized to unit RMS spread - "normalized for the size of the map" - so
+with equal weights, geographic direction and dial "direction" count 50/50
+in the vector-angle comparison. `angle_score` was generalized to any
+dimension (angle between step vector and target vector; provably equal to
+the bearing formulation in 2D, tested). Athens, same 300 tuning queries
+(`results/phase3c_hybrid.csv`), then 2,000 fresh seed-43 queries for
+confirmation (`confirm_hyb90.py`, `confirm_hyb75_backtrack.py`).
+
+Dose-response (greedy-angle success, tuning queries):
+
+| geo:dial weight | greedy success | backtrack explored / stretch / retreats |
+|---|---|---|
+| 100:0 (pure geo) | 25.7% | 188 / 1.81 / 76 |
+| 90:10 | 28.7% | 226 / 1.89 / 107 |
+| 75:25 | 19.7% | 170 / 1.95 / 47 |
+| 50:50 (spec) | 5.7-7.0% | 353-573 / 3.3-4.3 / 168-292 |
+| 50:50 log dial | 7.7% | 348 / 3.60 / 167 |
+
+**Findings (negative result, confirmed with statistical rigor):**
+
+1. **At 50/50 the dial drowns the geography:** success collapses 25.7% ->
+   ~6%, backtracking costs 2-3x more. The dial block is (per phase 3b) a
+   near-noise channel in 2D; equal weighting gives noise half the vote.
+2. **The 90:10 "win" (28.7% vs 25.7%) was selection noise.** McNemar on
+   the paired tuning queries: p = 0.093; on 2,000 fresh queries it
+   vanished - 21.6% vs 21.4%, p = 0.82-0.87 across all three dial roots.
+3. **The 75:25 backtracking gain did not replicate either:** root-
+   dependent (r0 mean improved 247 vs 267 explored; r1/r2 worse at
+   339/332), and the sign test shows the typical query got *worse*
+   (1,162 of 2,000 explored more vs 682 fewer, p < 1e-4) - the better
+   mean came from a few avoided blowups, not a consistent effect.
+4. **Method note, recorded as project practice:** weights chosen on the
+   tuning set must be confirmed on fresh queries; the first +3pp
+   "improvement" of the session did not survive that. This is the CI/rigor
+   debt from the honest assessment coming due - paired tests (McNemar /
+   sign) on shared query sets are now the standard.
+
+**Verdict on the clock-dial channel after 3b + 3c:** in low dimensions the
+dial carries almost no routing signal on road networks, alone or blended
+at any tested dose. Surviving ideas: the one-pass BFS construction itself
+(cheap, local), the stacking machinery (`stack_coords` + n-D
+`angle_score`, ready for Phase 4 hyperbolic / multi-channel embeddings),
+and the angle-beats-dial-score finding on true coordinates.
