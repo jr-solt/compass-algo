@@ -664,3 +664,61 @@ Geometry-topology match is the whole story. Each geometry wins exactly
 where the network's curvature matches it and collapses in the other
 domain. A* on raw coordinates remains the road champion; greedy on Sarkar
 remains the scale-free champion.
+
+## Phase 5: bidirectional greedy - two-way routing pays everywhere
+
+**Question (user):** can we run two-way routing, source->target and target->source?
+
+**Design.** Two independent greedy walkers in alternation: forward on `adj`,
+backward on the *reversed* adjacency (`radj[v][u] = adj[u][v]`), so every edge the
+backward walker uses is a real forward edge read backwards and the stitched route is
+always traversable - this is what makes two-way routing legal on directed graphs
+(Athens: 58% one-way edges). Success the moment one walker steps onto any node the
+other has visited; arrival is a special case of meeting (the target is the backward
+walker's first visited node). Each walker keeps its own visited set; overlap is the
+success condition, not a collision. Still protocol-legal: packet-local state only,
+no global queue. Implementation: `src/compass/routing/bidirectional.py`
+(`greedy_bidirectional`, `reverse_adjacency`), 6 tests incl. directed stitching
+validity. Per-query dominance is a theorem: the forward walker follows exactly the
+unidirectional trajectory, so any uni success is a bi success.
+
+**Results** (`experiments/phase5_bidirectional.py` -> `results/phase5_bidirectional.csv`;
+same seed-42 query sets as Phases 3/4; McNemar exact in
+`experiments/diag_phase5_mcnemar.py`):
+
+| graph | embedding | greedy | bi | explored (uni->bi) | stretch (uni->bi) | rescued/lost | p |
+|---|---|---|---|---|---|---|---|
+| athens | angle/true | 25.7% | **45.0%** | 43 -> 73 | 1.23 -> 1.19 | 58/0 | 7e-18 |
+| athens | sarkar | 3.0% | 5.0% | 23 -> 49 | 1.58 -> 1.40 | 6/0 | 0.03 |
+| ba1k | sarkar | 99.7% | **100%** | 7 -> 7 | 1.48 -> 1.18 | 1/0 | n.s. |
+| hk1k | sarkar | 96.0% | **100%** | 6 -> 7 | 1.20 -> 1.12 | 12/0 | 5e-4 |
+| ba8k | sarkar | 79.7% | **99.7%** | 22 -> 16 | 3.17 -> 2.06 | 60/0 | 2e-18 |
+| hk8k | sarkar | 70.7% | **93.7%** | 15 -> 16 | 2.23 -> 1.79 | 69/0 | 3e-21 |
+| pso2k | sarkar | 98.3% | **100%** | 5 -> 6 | 1.14 -> 1.07 | 5/0 | 0.06 |
+| pso2k | truth | 100% | 100% | 5 -> 5 | 1.00 -> 1.00 | - | - |
+
+**Findings.**
+
+1. **Zero queries lost on any graph** - the dominance theorem observed. Every cell
+   improves or ties on success, exploration stays within ~2x (often less), and
+   stretch *drops* everywhere because meeting in the middle removes terminal
+   wandering.
+2. **The 8k precision ceiling is half-erased without touching the embedding:**
+   ba8k 79.7 -> 99.7%, hk8k 70.7 -> 93.7%. Crowding-induced local minima are
+   direction-dependent, so the second walker routes around most of them. ba8k now
+   explores *fewer* nodes than unidirectional (16 vs 22): meeting ends queries that
+   greedy used to wander through.
+3. **Athens angle/true 25.7 -> 45.0%**, almost exactly the independent-failures
+   prediction (1 - 0.743^2 = 44.8%). One-way-street traps are direction-specific,
+   as hypothesized in Phase 4b.
+4. **Athens sarkar stays dead (5%)**: bidirectionality cannot repair an embedding
+   whose geometry contradicts the topology - both walkers consult the same broken map.
+   Consistent with the 2x2: the fix for Athens/sarkar is geometry, not protocol.
+5. Where the embedding is already near-perfect (pso2k truth) bidirectional is a
+   no-op, as it should be.
+
+**Status:** bidirectional greedy is now the default protocol recommendation on top of
+any embedding; it is free of tuned parameters (nothing to confirm on fresh queries
+beyond the paired tests above, which compare two fixed protocols on the same queries).
+Next open item: d-dimensional Sarkar (spherical child placement) to attack the
+remaining crowding directly, then combine with bidirectional.

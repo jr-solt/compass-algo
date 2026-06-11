@@ -6,6 +6,7 @@ Modules:
 - ``astar``     -- coordinate-heuristic A*
 - ``greedy``    -- local directional routing with pluggable scoring
 - ``backtrack`` -- greedy routing with packet memory and backtracking
+- ``bidirectional`` -- two greedy walkers (source->target, target->source) meeting
 
 Every router returns a :class:`RouteResult`, so :mod:`compass.metrics`
 can compare algorithms uniformly.
@@ -32,6 +33,7 @@ class RouteResult:
 
 from compass.routing.astar import astar  # noqa: E402
 from compass.routing.backtrack import greedy_backtrack  # noqa: E402
+from compass.routing.bidirectional import greedy_bidirectional, reverse_adjacency  # noqa: E402
 from compass.routing.clock import approx_diameter, clock_score, coords_diameter  # noqa: E402
 from compass.routing.dijkstra import dijkstra, single_source_distances  # noqa: E402
 from compass.routing.greedy import (  # noqa: E402
@@ -54,6 +56,8 @@ __all__ = [
     "dijkstra",
     "greedy",
     "greedy_backtrack",
+    "greedy_bidirectional",
     "hyperbolic_distance_score",
+    "reverse_adjacency",
     "single_source_distances",
 ]
