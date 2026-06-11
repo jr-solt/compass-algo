@@ -71,6 +71,61 @@ def from_osm_graphml(path) -> Substrate:
     return Substrate(adj=adj, coords=coords)
 
 
+def hyperbolic_geometric_graph(
+    n: int = 2000,
+    gamma: float = 2.5,
+    avg_degree: float = 6.0,
+    seed: int = 42,
+) -> nx.Graph:
+    """Scale-free graph with ground-truth hyperbolic coordinates (Krioukov et al.).
+
+    Nodes are sprinkled in a hyperbolic disk of radius R (angles uniform,
+    radii with density ~ e^{alpha r}, alpha = (gamma-1)/2) and connected
+    when their hyperbolic distance is below R. This yields a power-law
+    degree distribution with exponent ``gamma`` plus strong clustering --
+    and every node carries its true Poincare-disk position in ``pos``,
+    the scale-free analog of Athens' projected coordinates. R is found by
+    bisection so the realized mean degree matches ``avg_degree``.
+    Largest connected component only; edge weight 1 (hop metric).
+    """
+    rng = np.random.default_rng(seed)
+    alpha = (gamma - 1.0) / 2.0
+    theta = rng.uniform(0.0, 2.0 * np.pi, n)
+    u = rng.uniform(0.0, 1.0, n)
+
+    def build(disk_r: float) -> np.ndarray:
+        # inverse CDF of the radial density on [0, disk_r]
+        r = np.arccosh(1.0 + u * (np.cosh(alpha * disk_r) - 1.0)) / alpha
+        # pairwise hyperbolic distances in native polar coordinates
+        dtheta = np.pi - np.abs(np.pi - np.abs(theta[:, None] - theta[None, :]))
+        cosh_d = np.cosh(r[:, None]) * np.cosh(r[None, :]) - np.sinh(r[:, None]) * np.sinh(
+            r[None, :]
+        ) * np.cos(dtheta)
+        d = np.arccosh(np.maximum(cosh_d, 1.0))
+        connected = d < disk_r
+        np.fill_diagonal(connected, False)
+        return r, connected
+
+    lo, hi = 1.0, 4.0 * np.log(n)
+    for _ in range(30):
+        mid = (lo + hi) / 2.0
+        r, connected = build(mid)
+        if connected.sum() / n > avg_degree:
+            lo = mid  # disk too small -> too dense; grow it
+        else:
+            hi = mid
+    r, connected = build((lo + hi) / 2.0)
+
+    graph = nx.from_numpy_array(connected.astype(int))
+    euclid = np.tanh(r / 2.0)  # native radius -> Poincare-disk radius
+    for node in graph.nodes:
+        graph.nodes[node]["pos"] = np.array(
+            [euclid[node] * np.cos(theta[node]), euclid[node] * np.sin(theta[node])]
+        )
+    largest = max(nx.connected_components(graph), key=len)
+    return graph.subgraph(largest).copy()
+
+
 def toy_geometric_graph(n: int = 50, radius: float = 0.25, seed: int = 42) -> nx.Graph:
     """Connected random geometric graph with Euclidean edge weights.
 

@@ -555,3 +555,112 @@ at any tested dose. Surviving ideas: the one-pass BFS construction itself
 (cheap, local), the stacking machinery (`stack_coords` + n-D
 `angle_score`, ready for Phase 4 hyperbolic / multi-channel embeddings),
 and the angle-beats-dial-score finding on true coordinates.
+
+### Phase 4 (2026-06-11): scale-free graphs - hyperbolic embeddings win
+
+Domain rationale: scale-free graphs have no raw coordinates, so there is
+no geometric competitor (A* has nothing admissible) and embeddings are
+the only local-routing option. Their tree-like, exponentially-growing
+structure is negatively curved - hyperbolic, not planar.
+
+New machinery: `geometry/hyperbolic.py` (Poincare-disk distance, NumPy
+only), `embedding/sarkar.py` (Sarkar/Kleinberg combinatorial construction:
+BFS spanning tree from the approximate graph center, children spread at
+equal angles, fixed hyperbolic edge length tau = 30/depth to spend the
+double-precision radius budget), `hyperbolic_distance_score`,
+`graph.hyperbolic_geometric_graph` (Krioukov PSO model with ground-truth
+hyperbolic coordinates; R calibrated by bisection). Tier-1 sanity is a
+*theorem test*: greedy delivery is 100% on stars, balanced and random
+trees - passes exactly.
+
+Graphs: BA m=2 (1k, 8k), Holme-Kim m=2 p=0.3 (1k, 8k), PSO n=1806
+(gamma 2.5, mean degree 6.5). 300 queries each, seed 42, hop metric.
+KK at 1k only (42-48s; all-pairs). Results: `results/phase4_scalefree.csv`.
+
+| graph | embedding | greedy success | explored | stretch | Dijkstra explored |
+|---|---|---|---|---|---|
+| ba1k | **sarkar** | **99.7%** | **7** | 1.48 | 501 |
+| ba1k | kk | 56.7% | 26 | 3.92 | |
+| ba1k | lmds16 | 44.0% | 26 | 4.65 | |
+| hk1k | **sarkar** | **96.0%** | **6** | 1.20 | 481 |
+| ba8k | **sarkar** | 79.7% | 22 | 3.17 | 3,850 |
+| ba8k | backtrack/sarkar | 100% | 41 | 7.74 | |
+| hk8k | **sarkar** | 70.7% | 15 | 2.23 | 4,080 |
+| pso2k | **truth-hyp** | **100%** | **5** | **1.00** | 926 |
+| pso2k | **sarkar** | **98.3%** | **5** | 1.14 | |
+| pso2k | lmds16 | 13.3% | 13 | 3.19 | |
+| (all) | cdial control | 2-17% | - | - | |
+
+**Findings:**
+
+1. **The thesis lands: manufactured coordinates route scale-free graphs
+   almost perfectly.** Sarkar greedy: 99.7% success exploring **7 nodes
+   vs Dijkstra's 501** (70x) on ba1k; 96% on clustered hk1k. No search,
+   no global state - pure local protocol.
+2. **The PSO result meets the literature bar** (Boguna-Papadopoulos-
+   Krioukov 2010: ~97% success, stretch ~1.1 on the Internet AS graph):
+   ground-truth hyperbolic coords give 100% / stretch 1.00; Sarkar
+   manufactured from topology alone gives 98.3% / 1.14, exploring 5 nodes
+   vs Dijkstra's 926 (185x).
+3. **Geometry must match topology - the full inversion is now on record.**
+   KK, the Phase 2 toy champion, collapses to 43-57% on scale-free graphs
+   while Sarkar hits 96-99.7%; on planar roads Euclidean won and (per
+   phase 3) graph-distance embeddings failed. Neither geometry is
+   universally better; curvature has to match the network.
+4. **Known limit reproduced: precision-bounded scale degradation.** At 8k
+   nodes greedy drops to 70-80% because tau = 30/depth shrinks (deeper
+   trees -> shorter edges -> crowded children; Sala et al. 2018 tradeoff).
+   Backtracking still delivers 100% at ~40 nodes explored (~100x less
+   than Dijkstra) though with stretch ~7. Fixes if pursued: local
+   refinement of the tree embedding, higher precision, or 4D+ hyperbolic.
+5. **Dial control at 2-17% confirms the win is the embedding, not the
+   router.** And the clock concept's vindication: hyperbolic coordinates
+   ARE (radius, angle) - a popularity dial plus a similarity angle. The
+   structure the dial was missing in 2D Euclidean space is exactly what
+   hyperbolic geometry provides natively.
+
+No parameters were tuned on the evaluation queries (tau and root come
+from the precision argument), so no fresh-query confirmation was needed.
+
+**Open directions:** Sarkar on Athens (symmetric check of finding 3);
+weighted Sarkar for non-hop metrics; embedding refinement to push the 8k
+success back toward 1k levels; notebook 04.
+
+### Phase 4b (2026-06-11): Sarkar on Athens - the symmetric check
+
+Prediction recorded in notebook 04 before running: the scale-free champion
+should lose on planar roads. Same 300 seed-42 queries as phase3_roads.csv
+(`experiments/phase4b_athens_sarkar.py`, `results/phase4b_athens_sarkar.csv`):
+
+| algorithm | success | explored | stretch | backtracks |
+|---|---|---|---|---|
+| greedy/sarkar | **3.0%** | 23 | 1.58 | 0 |
+| backtrack/sarkar | 100% | 1,981 | 13.74 | 1,229 |
+| greedy-angle/true (ref) | 25.7% | 43 | 1.23 | 0 |
+| astar/true (ref) | 100% | 983 | 1.00 | 0 |
+
+Confirmed, emphatically: 3.0% greedy - LMDS territory (2.7-3%), with
+backtracking degenerating toward exhaustive search. Two compounding causes,
+both measured:
+
+1. **Depth kills tau.** The Athens BFS tree from the approximate center is
+   **76 levels deep** (planar graphs: depth ~ sqrt n), so tau = 30/76 =
+   0.40 vs 3.7-7.5 on the scale-free graphs. At that edge length sibling
+   subtrees crowd and greedy monotonicity collapses.
+2. **One-way streets break the tree-delivery guarantee outright:**
+   **9,830 of 16,938 directed edges (58%) are non-reciprocal**, so a BFS
+   tree edge often cannot be walked back - Kleinberg's argument (every
+   node's tree-neighbor toward the target is reachable and closer) simply
+   does not hold on a directed road graph.
+
+The 2x2 is now complete and clean (same router, same protocol throughout):
+
+|  | planar roads | scale-free |
+|---|---|---|
+| Euclidean coords | **25.7%** (true geometry) | 44-57% (KK/LMDS) |
+| hyperbolic coords | 3.0% (Sarkar) | **96-99.7%** (Sarkar) |
+
+Geometry-topology match is the whole story. Each geometry wins exactly
+where the network's curvature matches it and collapses in the other
+domain. A* on raw coordinates remains the road champion; greedy on Sarkar
+remains the scale-free champion.

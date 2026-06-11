@@ -18,6 +18,7 @@ from collections.abc import Callable
 import numpy as np
 
 from compass.geometry.euclidean import distance
+from compass.geometry.hyperbolic import poincare_distance
 from compass.routing import RouteResult
 
 ScoreFn = Callable[[np.ndarray, np.ndarray, np.ndarray], float]
@@ -41,6 +42,18 @@ def angle_score(current: np.ndarray, neighbor: np.ndarray, target: np.ndarray) -
 def distance_score(current: np.ndarray, neighbor: np.ndarray, target: np.ndarray) -> float:
     """Remaining distance from the neighbor to the target (classic greedy geographic)."""
     return distance(neighbor, target)
+
+
+def hyperbolic_distance_score(
+    current: np.ndarray, neighbor: np.ndarray, target: np.ndarray
+) -> float:
+    """Remaining hyperbolic distance to the target (Poincare-disk coordinates).
+
+    The standard consumer for hyperbolic embeddings: on a Sarkar tree
+    embedding, greedy under this score makes monotone progress
+    (Kleinberg 2007), so delivery on the tree is guaranteed.
+    """
+    return poincare_distance(neighbor, target)
 
 
 def blended_score(alpha: float, beta: float) -> ScoreFn:
