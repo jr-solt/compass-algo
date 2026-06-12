@@ -1424,3 +1424,75 @@ Fresh-query confirmation (2,000 seed-43, caida s3d-ada): greedy 2,000/2,000 =
 **Verdict:** adopted. `adaptive=True` + dim=3 is the new recommended configuration
 for hub-dominated graphs at float64; the JEA close-read arc (their lever, our
 geometry) ends with the two approaches genuinely composed rather than compared.
+
+## Phase 6f: directed Athens - the reciprocal-tree idea dies at step zero, and the real cause stands revealed
+
+**Question:** greedy's delivery fallback is "walk the tree toward the target", which
+on a directed graph exists only along tree edges traversable in the needed direction.
+Build the spanning tree preferring reciprocal (two-way) edges - one-ways demoted to
+optional shortcuts - and does directed Athens finally move? `reciprocal_bfs_tree`
+(graph.py) keeps exact BFS depths from the double-sweep root (identical radial
+budget) and merely re-picks parents, the bc_bfs_tree pattern; `prefer_reciprocal=False`
+is the direction-blind control. Step zero: the reciprocity census. Plus the control
+this diagnosis always needed: the same embedding routed on the *undirected* view of
+Athens (identical coords and queries, every edge traversable both ways), which
+separates directedness cost from everything else.
+
+**Census** (`experiments/phase6f_directed_athens.py` ->
+`results/phase6f_directed_athens.csv`): 8,343 nodes, 16,938 directed edges, 7,108
+reciprocal (42.0%), 9,830 one-way. **The reciprocal subgraph cannot carry a tree:**
+only 4,127 nodes touch any two-way edge at all (4,216 do not), shattered into 732
+components, largest 260. Consequently rbfs saves only 226 of the blind tree's 5,894
+one-way tree edges (5,668 remain) - the lever has no room to move. Predicted
+fragmentation, but not this severe.
+
+**Results** (300 seed-42 queries; embeddings dim=3):
+
+| algorithm | success | explored | stretch |
+|---|---|---|---|
+| dijkstra | 100% | 4,119 | 1.00 |
+| greedy/true (angle) | 25.7% | 43 | 1.23 |
+| **bi/true (angle)** | **45.0%** | 73 | 1.19 |
+| greedy/s3d-bfs | 2.0% | 25 | 1.24 |
+| bi/s3d-bfs | 5.0% | 49 | 1.55 |
+| greedy/s3d-rbfs | 2.3% | 24 | 2.09 |
+| bi/s3d-rbfs | 5.3% | 47 | 1.61 |
+| bi/s3d-rbfs-ada | 6.7% | 46 | 1.54 |
+| u-greedy/s3d-rbfs (undirected) | 7.0% | 35 | 1.92 |
+| u-bi/s3d-rbfs (undirected) | 12.3% | 66 | 1.58 |
+
+McNemar paired: rbfs vs bfs **null** (greedy 2/1, bi 8/7, p=1.0 both); adaptive
+null (as predicted: deep, low-fan-out graph); undirected vs directed on identical
+coords/queries: greedy 17/3 (p=2.6e-3), bi 22/1 (p=5.7e-6); bi/true vs bi/s3d-rbfs:
+122/3, p=1.5e-32.
+
+**Findings.**
+
+1. **Step zero kills the idea cleanly:** Athens' two-way streets are confetti, not a
+   skeleton. A reciprocal-preferring tree is the right construction for a directed
+   graph whose reciprocal subgraph is connected; Athens is not that graph, so the
+   null is a property of the city, not of the construction. (The machinery and its
+   tests stay - graphs with connected reciprocal cores are where to use it.)
+2. **The controlled decomposition refines Phase 4b's causal split.** 4b/5h inferred
+   "one-way edges binding, not crowding" because 3D fixed crowding everywhere but
+   Athens. The undirected control shows that inference was incomplete: with
+   directionality *entirely removed*, the same embedding still only reaches 7.0%
+   greedy / 12.3% bi - the depth wall (Athens BFS depth 76, past the ~50-level wall
+   of Phase 6c, dimension-independent) is the binding cause, with directedness a
+   further ~2-3x cost on top (and crowding irrelevant, as 5h showed). Athens' failure
+   anatomy, final: depth wall caps tree embeddings at ~12%, one-ways halve that, and
+   no tree choice within float64 changes either term.
+3. **bi could not pull Athens under the wall** (prediction half-wrong): halving
+   effective *path length* does not restore *construction* precision - by depth 76
+   the coordinates are already crushed, consistent with 6c's "bi helps only near the
+   wall", not past it.
+4. **bi/true at 45.0% remains the Athens champion** (122/3 over the best tree
+   embedding, p=1e-32): deep, weighted, near-planar road networks want their own flat
+   geometry and an angle score, not a hyperbolic tree - the strongest statement yet
+   of the Phase 4b lesson that geometry must match topology.
+
+**Verdict:** directed-delivery program closed with a clean negative. For road
+networks the recorded recommendation stands: true/projected coordinates + angle
+score + bidirectional. Hyperbolic tree embeddings are for graphs that look like
+trees from afar (scale-free, hub-dominated, log-depth) - exactly where Phases 5h-6e
+took them to 100%.

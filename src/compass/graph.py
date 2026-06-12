@@ -179,6 +179,80 @@ def bc_spanning_tree(adj: dict, k_samples: int = 256, seed: int = 42) -> dict:
     return tree_adj
 
 
+def reciprocal_bfs_tree(adj: dict, prefer_reciprocal: bool = True) -> dict:
+    """BFS-depth spanning tree of a directed graph, preferring two-way edges.
+
+    On a directed graph a tree edge only restores Kleinberg's fallback
+    move (walk the tree toward the target) in the directions it can
+    actually be traversed, so a tree built blind to direction wastes its
+    delivery guarantee on edges greedy cannot take. Every node keeps its
+    exact BFS depth from the double-sweep center of the *undirected
+    view* (identical radial budget to the plain BFS tree), but among the
+    depth-minimal neighbors each node picks a parent connected by a
+    reciprocal edge when one exists - one-way tree edges appear only
+    where the reciprocal subgraph offers no alternative.
+
+    ``prefer_reciprocal=False`` gives the direction-blind control with
+    the same depths and root, isolating the parent choice for paired
+    comparisons. Returns a symmetric adjacency dict for
+    ``sarkar_nd_coords(..., tree_adj=...)``.
+    """
+    from collections import deque
+
+    und: dict = {v: {} for v in adj}
+    for u, nbrs in adj.items():
+        for v in nbrs:
+            und[u][v] = True
+            und[v][u] = True
+
+    def bfs(start):
+        parent = {start: None}
+        queue = deque([start])
+        last = start
+        while queue:
+            u = queue.popleft()
+            last = u
+            for v in und[u]:
+                if v not in parent:
+                    parent[v] = u
+                    queue.append(v)
+        return parent, last
+
+    _, far1 = bfs(next(iter(adj)))
+    parent, far2 = bfs(far1)
+    path = [far2]
+    while parent[path[-1]] is not None:
+        path.append(parent[path[-1]])
+    root = path[len(path) // 2]
+
+    depth = {root: 0}
+    queue = deque([root])
+    while queue:
+        u = queue.popleft()
+        for v in und[u]:
+            if v not in depth:
+                depth[v] = depth[u] + 1
+                queue.append(v)
+    if len(depth) < len(adj):
+        raise ValueError(f"{len(adj) - len(depth)} nodes unreachable from root {root!r}")
+
+    def reciprocal(u, v) -> bool:
+        return v in adj[u] and u in adj[v]
+
+    tree_adj: dict = {v: {} for v in adj}
+    for v in adj:
+        if v == root:
+            continue
+        candidates = [u for u in und[v] if depth[u] == depth[v] - 1]
+        best = max(candidates, key=lambda u: reciprocal(u, v)) if prefer_reciprocal else (
+            candidates[0]
+        )
+        w = adj[v].get(best, adj[best].get(v, 1.0))
+        tree_adj[best][v] = w
+        tree_adj[v][best] = w
+    return tree_adj
+
+
 def bc_bfs_tree(adj: dict, k_samples: int = 256, seed: int = 42) -> dict:
     """BFS-depth spanning tree with parents chosen by betweenness.
 
