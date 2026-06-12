@@ -87,6 +87,35 @@ def test_inside_ball_and_greedy_delivery_on_trees():
             assert ok == len(queries), f"dim={dim} {graph}: {ok}/{len(queries)}"
 
 
+def test_ideal_polygon_radius_formula():
+    from compass.embedding.sarkar import _ideal_polygon_radius
+
+    # ell(3) = 2*atanh(2 - sqrt(3)), the smallest non-degenerate polygon
+    assert _ideal_polygon_radius(3) == pytest.approx(2 * np.arctanh(2 - np.sqrt(3)))
+    values = [_ideal_polygon_radius(m) for m in (3, 5, 10, 100, 1000)]
+    assert all(a < b for a, b in zip(values, values[1:], strict=False))
+    # grows like log(m): doubling m adds ~log(2)
+    assert _ideal_polygon_radius(2000) - _ideal_polygon_radius(1000) == pytest.approx(
+        np.log(2), abs=0.01
+    )
+
+
+def test_adaptive_lengths_deliver_on_trees_and_star():
+    # theorem gate for the adaptive variant, plus hub radii scale with fan-out
+    star = nx.star_graph(500)
+    sub = from_networkx(star)
+    coords = sarkar_nd_coords(sub.adj, root=0, dim=3, adaptive=True)
+    radii = [2 * np.arctanh(np.linalg.norm(coords[v])) for v in sub.adj if v != 0]
+    assert max(radii) < 12.0  # adaptive packs the star far inside the old 30
+    for graph in [nx.random_labeled_tree(100, seed=s) for s in (0, 1)]:
+        tsub = from_networkx(graph)
+        tcoords = sarkar_nd_coords(tsub.adj, dim=3, adaptive=True)
+        rng = random.Random(5)
+        nodes = list(tsub.adj)
+        for s, t in (tuple(rng.sample(nodes, 2)) for _ in range(100)):
+            assert greedy(tsub.adj, tcoords, s, t, score=hyperbolic_distance_score).success
+
+
 def test_ba_graph_high_greedy_success_and_backtrack_complete():
     sub = from_networkx(nx.barabasi_albert_graph(500, 2, seed=42))
     coords = sarkar_nd_coords(sub.adj, dim=3)

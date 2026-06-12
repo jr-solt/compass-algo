@@ -231,6 +231,17 @@ def _sphere_points(k: int, dim: int, seed: int) -> np.ndarray:
     )
 
 
+def _ideal_polygon_radius(m: float) -> float:
+    """Center-to-side distance of an ideal m-gon (Blasius et al. Lemma 3.2).
+
+    The least radius at which directions 2*pi/m apart stay separated by
+    their perpendicular bisectors. ~log(m) for large m; requires m >= 3
+    (the 2-gon degenerates to 0).
+    """
+    x = math.pi / max(m, 3.0)
+    return 2.0 * math.atanh(1.0 / math.cos(x) - math.tan(x))
+
+
 def sarkar_nd_coords(
     adj: dict,
     root=None,
@@ -238,6 +249,7 @@ def sarkar_nd_coords(
     dim: int = 3,
     seed: int = 42,
     tree_adj: dict | None = None,
+    adaptive: bool = False,
 ) -> dict[int, np.ndarray]:
     """Sarkar embedding in the d-dimensional Poincare ball.
 
@@ -253,6 +265,18 @@ def sarkar_nd_coords(
     nodes to embed instead of the BFS tree of ``adj`` (the spanning-tree
     choice is the dominant stretch lever - Blasius et al. 2020). The
     root and depth budget are then derived from that tree.
+
+    ``adaptive``: degree-adaptive edge lengths, the d-dimensional
+    generalization of Blasius et al.'s adaptive embedding. Each tree
+    node's fan-out k has a measured sphere-code minimum angle theta_k;
+    any two directions span a totally geodesic 2D plane, so the 2D
+    ideal-polygon radius applies with effective polygon size
+    m_eff = 2*pi/theta_k, and the edge gets length
+    2*max(ell(parent), ell(child)). Hubs get long edges (separation
+    where needed), leaves short ones (budget saved); the max radius is
+    whatever the tree's degree profile demands rather than a fixed 30 -
+    measure it. In 2D this reduces exactly to their construction.
+    ``tau`` is ignored when adaptive.
     """
     if dim < 2:
         raise ValueError("dim must be >= 2")
@@ -261,14 +285,36 @@ def sarkar_nd_coords(
         root = _approx_center(source)
     children, parent, order = _bfs_tree(source, root)
 
-    if tau is None:
-        d = dict.fromkeys(adj, 0)
-        depth = 0
-        for v in order[1:]:
-            d[v] = d[parent[v]] + 1
-            depth = max(depth, d[v])
-        tau = 30.0 / max(1, depth)
-    step = math.tanh(tau / 2.0)
+    if adaptive:
+        tdeg = {
+            v: len(children[v]) + (0 if parent[v] is None else 1) for v in order
+        }
+        ell_cache: dict[int, float] = {}
+
+        def ell(v) -> float:
+            k = tdeg[v]
+            if k < 2:
+                return 0.0  # a leaf imposes no separation of its own
+            if k not in ell_cache:
+                theta = _min_angle(_sphere_points(k, dim, seed))
+                ell_cache[k] = _ideal_polygon_radius(2.0 * math.pi / theta)
+            return ell_cache[k]
+
+        def tau_of(c) -> float:
+            return 2.0 * max(ell(parent[c]), ell(c))
+
+    else:
+        if tau is None:
+            d = dict.fromkeys(adj, 0)
+            depth = 0
+            for v in order[1:]:
+                d[v] = d[parent[v]] + 1
+                depth = max(depth, d[v])
+            tau = 30.0 / max(1, depth)
+        fixed_tau = tau
+
+        def tau_of(c) -> float:
+            return fixed_tau
 
     # the gyrovector form rounds less kindly than 2D complex division at
     # the rim, so project every point back inside the representable ball
@@ -294,7 +340,7 @@ def sarkar_nd_coords(
             pts = _sphere_points(len(kids) + 1, dim, seed)
             dirs = pts[1:] @ _rotation_to(pts[0], p_hat).T
         for direction, c in zip(dirs, kids, strict=True):
-            p = _mobius_add(z, step * direction)
+            p = _mobius_add(z, math.tanh(tau_of(c) / 2.0) * direction)
             n = float(np.linalg.norm(p))
             if n >= max_norm:
                 p = p * (max_norm / n)

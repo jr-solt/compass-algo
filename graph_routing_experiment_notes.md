@@ -1375,3 +1375,52 @@ and the dimension-ladder account of *why* dimensions substitute for construction
 precision. What does not survive: any claim that we match them at lower cost - on
 storage and on memoryless routing, their double-rounded result is better. Comparable,
 not superior.
+
+## Phase 6e: adaptive edge lengths (user call) - 3D + adaptive = 100% memoryless greedy on the real Internet
+
+**Proposal (user):** adopt Blasius et al.'s adaptive polygon sizing in our 3D/5D
+construction. **Generalization:** their ideal-polygon radius ell(m) answers "how far
+out must directions 2*pi/m apart sit to stay bisector-separated"; any two directions
+span a totally geodesic 2D plane, so the formula applies in d dimensions with the
+*measured* sphere-code angle: m_eff = 2*pi/theta_k, edge length =
+2*max(ell(parent), ell(child)). Hubs get long edges, leaves short ones; reduces
+exactly to their construction in 2D. `sarkar_nd_coords(..., adaptive=True)`,
+ell cached per fan-out; 98 tests incl. the Lemma 3.2 formula and tree-delivery gates.
+
+**Results** (`experiments/phase6e_adaptive.py` -> `results/phase6e_adaptive.csv`):
+
+| graph | embedding | greedy | bi | stretch (greedy) | McNemar ada vs fix |
+|---|---|---|---|---|---|
+| caida | s3d-fix | 53.7% | 81.0% | 1.56 | - |
+| caida | **s3d-ada** | **100%** | **100%** | **1.09** | 139/0, p=3e-42 |
+| caida | s5d-fix | 98.3% | 100% | 1.14 | - |
+| caida | s5d-ada | 99.7% | 99.7% | 1.11 | n.s. |
+| hk32k | s3d-ada | **100%** | 100% | 1.26 | 30/0, p=2e-9 |
+| tree4k | all | ~10% | ~10-13% | 1.00 | n.s. |
+
+Fresh-query confirmation (2,000 seed-43, caida s3d-ada): greedy 2,000/2,000 =
+100.00%, bi 2,000/2,000 = 100.00%.
+
+**Findings.**
+
+1. **The headline: 3D + adaptive lengths delivers 100% pure memoryless greedy on the
+   real Internet at stretch 1.09** - statistically equal to Blasius et al.'s
+   double-rounded result (100%/1.098) - with float64-end-to-end construction, 192
+   bits/node (3 doubles; theirs 128 + MPFR construction + guarantee). Adaptive fixes
+   exactly what fixed tau gets wrong: tau=3.33 everywhere starves the fan-out-2,181
+   hub, which needs ~8.2; adaptive supplies each edge what its endpoints demand.
+   Dimension and adaptivity compose: 5D needed no help (s5d-ada ~ s5d-fix), 3D did.
+2. **Predictions scorecard (recorded in advance):** CAIDA-3D dramatic improvement -
+   right. Max radius shrinks - WRONG on CAIDA (28.3, at the float64 clamp: chains
+   through several big hubs accumulate ~8/hop, exceeding fixed tau's 26.7; right on
+   hk32k, 22.6 < 26.3). tree4k gets worse - wrong: unchanged ~10% (n.s.), adaptive
+   neither fixes nor breaks the depth wall.
+3. **The radius miss has a cost: float32 storage breaks on adaptive CAIDA** (s3d-ada
+   f32: 64.3% greedy vs 6a's 100% on ba8k) - rim points get crushed to r=14.5.
+   Adaptive spends radius on hub chains; fixed tau spreads it evenly. Storage-
+   precision-sensitive deployments should keep fixed tau or cap hub-chain radii.
+4. tree4k confirms once more: nothing but construction precision moves the depth wall.
+
+**Verdict:** adopted. `adaptive=True` + dim=3 is the new recommended configuration
+for hub-dominated graphs at float64; the JEA close-read arc (their lever, our
+geometry) ends with the two approaches genuinely composed rather than compared.
