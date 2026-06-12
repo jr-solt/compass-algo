@@ -158,26 +158,66 @@ def _rotation_to(u: np.ndarray, v: np.ndarray) -> np.ndarray:
     return np.eye(len(u)) - np.outer(w, w) / (1.0 + c) + 2.0 * np.outer(v, u)
 
 
+def _min_angle(x: np.ndarray) -> float:
+    """Smallest pairwise angle (radians) among unit vectors ``x``."""
+    gram = x @ x.T - 2.0 * np.eye(len(x))
+    return float(np.arccos(np.clip(gram.max(), -1.0, 1.0)))
+
+
 def _sphere_points(k: int, dim: int, seed: int) -> np.ndarray:
     """k approximately uniformly separated unit vectors on the (dim-1)-sphere.
 
     Seeded random start + pairwise repulsion; deterministic per (k, dim,
     seed) so every node with the same fan-out reuses the same code,
     rotated into its own frame.
+
+    Separation is verified, not assumed: a sphere code must do at least
+    as well as its equatorial circle, so the result must reach 90% of
+    the circle's equal-angle spacing 2*pi/k (the 10% slack absorbs
+    repulsion's convergence tolerance at small k, where the circle
+    arrangement is itself optimal). Failing codes are retried with more
+    iterations and fresh seeds before raising.
     """
     if k == 1:
         e = np.zeros(dim)
         e[0] = 1.0
         return e[None, :]
-    rng = np.random.default_rng(seed + 7919 * k)
-    x = rng.standard_normal((k, dim))
-    x /= np.linalg.norm(x, axis=1, keepdims=True)
-    for _ in range(100):
-        diff = x[:, None, :] - x[None, :, :]
-        dist = np.linalg.norm(diff, axis=2) + np.eye(k)  # avoid self-division
-        x += (0.3 / k) * (diff / dist[..., None] ** 3).sum(axis=1)
+
+    floor = 0.9 * (2.0 * math.pi / k)
+
+    if dim == 3 and k >= 16:
+        # repulsion destabilizes at large fan-outs (the inverse-cube force
+        # with a global step blasts nearest pairs apart and re-collides
+        # them); the golden-spiral lattice is deterministic, O(k), and
+        # near-optimal (~3/sqrt(k) separation, far above the floor)
+        i = np.arange(k)
+        z = 1.0 - 2.0 * (i + 0.5) / k
+        r = np.sqrt(1.0 - z * z)
+        phi = math.pi * (3.0 - math.sqrt(5.0)) * i
+        x = np.column_stack([r * np.cos(phi), r * np.sin(phi), z])
+        if _min_angle(x) >= floor:
+            return x
+
+    best: np.ndarray | None = None
+    best_angle = -1.0
+    for attempt, iters in enumerate((100, 300, 1000)):
+        rng = np.random.default_rng(seed + 7919 * k + 104729 * attempt)
+        x = rng.standard_normal((k, dim))
         x /= np.linalg.norm(x, axis=1, keepdims=True)
-    return x
+        for _ in range(iters):
+            diff = x[:, None, :] - x[None, :, :]
+            dist = np.linalg.norm(diff, axis=2) + np.eye(k)  # avoid self-division
+            x += (0.3 / k) * (diff / dist[..., None] ** 3).sum(axis=1)
+            x /= np.linalg.norm(x, axis=1, keepdims=True)
+        angle = _min_angle(x)
+        if angle > best_angle:
+            best, best_angle = x, angle
+        if best_angle >= floor:
+            return best
+    raise ValueError(
+        f"sphere code for k={k}, dim={dim} reached min angle {best_angle:.4f} "
+        f"< floor {floor:.4f} after retries"
+    )
 
 
 def sarkar_nd_coords(

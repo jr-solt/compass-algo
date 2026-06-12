@@ -1162,3 +1162,44 @@ deleted node cuts the spanning tree.
    embeddings' fragility (every failure cuts the tree) applies verbatim to ours -
    likely our weakest unmeasured axis, and where bidirectional may genuinely help
    (alternate trees on the reverse walk would be the interesting variant).
+
+## Phase 6a: diagnostics batch - replication, strata, tree usage, precision
+
+**Run first because the fix list said so** (`experiments/phase6a_diagnostics.py` ->
+`results/phase6a_diagnostics.csv`; ba8k + hk8k x graph seeds 42-46, 300 uniform
+queries each + 4x200 stratified on seed 42, 3D Sarkar).
+
+**The separation guard caught a real bug before any result ran.** At fan-out k=544
+(hk8k seed-46 hub) the repulsion sphere code reached min angle 0.0076 < the 0.0104
+equatorial-circle floor - the inverse-cube force with a global step destabilizes at
+large k. Fixed by switching dim-3 codes at k>=16 to the deterministic golden-spiral
+(Fibonacci) lattice: near-optimal ~3/sqrt(k) separation, O(k) instead of O(k^2 x
+iters), no randomness. Tests now assert the floor up to k=2000. This supersedes the
+repulsion codes used in Phase 5h - and replication below validates the change.
+
+**Findings.**
+
+1. **The headline replicates: 100.0% greedy on all 10 graph instances** (min = max =
+   1.000 across seeds, both families), and the golden-spiral codes slightly *improve*
+   stretch vs 5h (ba8k 1.20 vs 1.24; hk8k 1.19 vs 1.27). Bi: 100%, stretch 1.12.
+2. **No hidden stratum weakness**: hub-hub, hub-leaf, leaf-hub, leaf-leaf all 100%.
+   Stretch is worst for hub-hub (1.30-1.31; short optima inflate the ratio) and best
+   for leaf-leaf (1.18-1.21).
+3. **Greedy walks the tree ~85-86% of its steps** (p10 0.667, p90 1.0). Stretch IS
+   tree detours -> the BC-tree experiment (Tier 2) is well-motivated.
+4. **Monotonicity margin**: median per-step distance decrease ~2.4-2.7 hyperbolic
+   units - a huge safety cushion - but the 1st percentile of per-query minima is
+   *negative*: ~1% of delivered queries contain at least one distance-increasing
+   step. Our visited-set greedy survives these where Kleinberg-strict greedy would
+   fail; the 100% is partly the protocol's, not purely the embedding's.
+5. **32-bit coordinates suffice - if you build big and round.** Rounding the
+   float64-budget embedding to float32 (rim clamped to 1-1e-6, radius ~7.6): ba8k
+   100% on all seeds, hk8k 99.7% (min 99.3), stretch unchanged. The radial ordering
+   at the rim is destroyed by clamping and routing barely notices - angular
+   separation carries it. But *rebuilding* with a float32-sized budget (tau x depth
+   ~ 14) collapses to 43-64% at stretch 4-5.7: shrinking tau costs separation, the
+   same mechanism as 5g and the 8k ceiling. Build-precise-then-round (the Blasius
+   et al. protocol) is right; budget-to-the-storage-precision is wrong.
+
+**Status:** headline de-risked on all four axes. Tier 2 next: BC-tree (stretch lever,
+now gatekeeper-approved), then the size/depth sweep.

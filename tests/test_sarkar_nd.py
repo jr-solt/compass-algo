@@ -49,6 +49,21 @@ def test_rotation_and_sphere_code_properties():
     assert np.degrees(np.arccos(np.clip(gram.max(), -1, 1))) > 30.0
 
 
+def test_sphere_codes_beat_equatorial_circle_floor():
+    # the separation guard's invariant, checked across fan-outs and dims:
+    # min pairwise angle >= 0.9 * (2*pi/k), the circle's equal spacing
+    from compass.embedding.sarkar import _min_angle
+
+    for dim in (3, 5):
+        for k in (2, 3, 8, 32, 128, 400):
+            pts = _sphere_points(k, dim, seed=42)
+            assert _min_angle(pts) >= 0.9 * (2 * np.pi / k), f"k={k} dim={dim}"
+    # the hub regime that broke repulsion (phase 6a): golden spiral must hold
+    for k in (544, 600, 2000):
+        pts = _sphere_points(k, 3, seed=42)
+        assert _min_angle(pts) >= 0.9 * (2 * np.pi / k), f"k={k} dim=3"
+
+
 def test_inside_ball_and_greedy_delivery_on_trees():
     graphs = [nx.star_graph(50), nx.balanced_tree(2, 7)]
     graphs += [nx.random_labeled_tree(100, seed=s) for s in (0, 1, 2)]
