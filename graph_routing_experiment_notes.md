@@ -1351,3 +1351,27 @@ Fresh-query confirmation (2,000 seed-43): greedy/s5d 99.30%, **bi/s5d 2,000/2,00
 **Status:** real-world validation complete. Remaining from the fix list: directed
 delivery (Athens, reciprocal-subgraph tree), robustness protocol (5/10/15%
 deletions), notebook 07 for Phases 6a-6d.
+
+### Phase 6d correction (user catch): the right comparator is their double-rounded row
+
+Finding 2 above overstated our position. Blasius et al.'s Table 1 has TWO as-caida
+results: the MPFR-precision one (stretch 1.074, BC OCA) and a **double-rounded one:
+100% success / stretch 1.098 with the BFS/Ran technique - i.e., they already have a
+working float64-storage result on CAIDA at 2 doubles = 128 bits/node, plain
+memoryless greedy.** The honest comparison:
+
+| | Blasius double-rounded | ours (5D) |
+|---|---|---|
+| storage/node | **128 bits** | 320 bits |
+| memoryless greedy | **100%** / 1.098 | 98.3% / 1.14 |
+| with protocol state (bi) | - | 100% / **1.07** |
+| construction arithmetic | 300-digit MPFR, rounded | **float64 end-to-end** |
+| delivery guarantee | at construction precision | none |
+
+What survives as ours: the construction never leaves float64 (their pipeline requires
+a multiple-precision library, which they themselves call unsatisfying - but it is an
+offline, one-time cost an operator can pay); bi/s5d's stretch edge (1.07 vs 1.098);
+and the dimension-ladder account of *why* dimensions substitute for construction
+precision. What does not survive: any claim that we match them at lower cost - on
+storage and on memoryless routing, their double-rounded result is better. Comparable,
+not superior.
