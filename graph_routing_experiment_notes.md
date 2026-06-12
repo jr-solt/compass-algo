@@ -722,3 +722,394 @@ any embedding; it is free of tuned parameters (nothing to confirm on fresh queri
 beyond the paired tests above, which compare two fixed protocols on the same queries).
 Next open item: d-dimensional Sarkar (spherical child placement) to attack the
 remaining crowding directly, then combine with bidirectional.
+
+## Phase 5b: the two-pass 3D clock - well-posed at last, and still negative
+
+**Spec (user):** revisit the clock with a two-pass construction in 3D. Pass 1: every
+node records each incident edge's distance-angle (log dial) *and* its physical
+direction. Pass 2: place (x, y, z) to accommodate both - xz is the literal compass
+map (x grows east, z grows north), and the step angle in the xy plane encodes the
+edge's length.
+
+**Why this version is geometrically well-posed where the 2D dial was not.** The dial
+enters the xy plane as a slope, dy/dx = tan(dial), and tan has period 180 deg - so
+both endpoints of an edge agree on the same linear equation
+`y_v - y_u = (x_v - x_u) * tan(dial(w))` and the reversal contradiction cancels.
+Pass 2 decouples: the bearing constraints on xz are solved *exactly* by the true map
+(directions fix every edge, cycle closure pins the lengths), and y is a sparse
+least-squares solve over one equation per edge - exact on trees, residual distributed
+across cycles. Implementation: `src/compass/embedding/clock3d.py` (`clock3d_coords`,
+log dial, tan clipped at +-20 near the 90-deg pole), 4 tests incl. exact tree fit and
+reversal consistency. Known spec limits: north-south edges (dx ~ 0) cannot express
+their dial; tan makes the encoding non-monotone in length (0 at both dial 0 and 180).
+
+**Results** (`experiments/phase5b_clock3d.py` -> `results/phase5b_clock3d.csv`;
+same 300 seed-42 Athens queries; c3d-raw = native least-squares fit,
+c3d-bal = y rescaled to geographic RMS, the Phase 3c 50/50 convention):
+
+| algorithm | success | explored | stretch |
+|---|---|---|---|
+| greedy/true2d (control) | 25.7% | 43 | 1.23 |
+| bi/true2d (control) | **45.0%** | 73 | 1.19 |
+| greedy/c3d-raw | 11.0% | 34 | 1.45 |
+| bi/c3d-raw | 23.0% | 62 | 1.42 |
+| greedy/c3d-bal | 15.3% | 37 | 1.48 |
+| bi/c3d-bal | 26.3% | 65 | 1.41 |
+
+McNemar exact, paired on the same queries: every dial variant loses to its plain-2D
+control - greedy gained 14 / lost 45-58 (p <= 6.5e-5), bidirectional gained 15 /
+lost 71-81 (p <= 7.1e-10).
+
+**Findings.**
+
+1. **The dial channel subtracts.** Adding y roughly halves greedy success (25.7 ->
+   11-15%) and drags bidirectional from 45.0 to 23-26%. The xz channels alone ARE the
+   control row; every point of difference is the causal contribution of the dial.
+2. **Construction is now exonerated; the information content is the cause.** This is
+   the fifth distance-as-angle configuration tested (cdial linear/log, cbear, the
+   Phase 3c hybrids, now clock3d) and the first that is geometrically well-posed -
+   symmetric, rootless, reversal-consistent, solved rather than accumulated. It still
+   loses, and for the reason argued in advance: edge weights are already visible to
+   the router for free in the adjacency; re-encoding them geometrically adds no
+   routable information but displaces nodes off the true map, corrupting the
+   direction signal greedy consumes. A handful of queries do get rescued (14-15)
+   where the displacement happens to dodge a local minimum, but 3-5x as many break.
+3. Channel balancing (c3d-bal vs c3d-raw) softens the damage, consistent with Phase
+   3c: the less the dial weighs, the closer to the control - the optimum is weight
+   zero.
+
+**Verdict:** distance-as-angle is now closed with a clean causal ablation on top of
+the four earlier negatives. The surviving homes for edge weights remain the
+symmetric channels: step length / radius (weighted Sarkar - still the open item),
+never angle.
+
+## Phase 5c: clock3d on scale-free graphs vs Sarkar - dominated, and the apparent gains are an artifact
+
+**Setup** (`experiments/phase5c_clock3d_scalefree.py` -> `results/phase5c_clock3d_scalefree.csv`).
+Scale-free graphs have no geography, so c3d's xz base map is lmds16 (the Phase 4
+Euclidean contender) - making plain lmds16 the exact ablation control. The Phase 4
+graphs are also unit-weight, so a sixth graph was added where the dial has real
+content: **pso2k-w**, the same PSO graph with every edge weighted by the true
+hyperbolic distance between its endpoints.
+
+**Headline: Sarkar dominates everywhere.** Best c3d cell anywhere: bi-ang 85.7%
+on pso2k-w, exploring ~12. Sarkar on the same graph: bi 100%, exploring ~6.
+Head-to-head McNemar on pso2k-w: greedy sarkar wins 142 / loses 3 (p=2e-38),
+bi sarkar wins 54 / loses 0 (p=1e-16). On hk8k: bi/sarkar 93.7% vs bi/c3d 55-62%.
+
+**The trap (caught by `experiments/diag_c3d_stretch.py`):** c3d appeared to beat
+lmds16 on every graph (e.g. pso2k greedy 13.3 -> 52%). But on unit-weight graphs
+every edge has the same dial slope c, and y_v - y_u = c(x_v - x_u) is solved
+*exactly* by y = c(x - mean) - a scaled copy of x - which the dial_weight
+normalization then amplifies from ~1e-16 to full geographic RMS. Measured:
+corr(y, x) = -1.0000 on ba1k. So on all unit-weight graphs "c3d" is literally
+lmds16 with a duplicated, rescaled first axis, and every gain there is an
+**anisotropic axis-stretch artifact containing zero distance information.**
+Even on pso2k-w, corr(y, x) = -0.92: y is still 92% a copy of x.
+
+**Deconfounded control** (lmds-stretch = same (x, a*(x-mean), z) with no weight
+info, paired on pso2k-w): c3d vs stretch - greedy-dist 52.0 vs 50.0% (p=0.50,
+n.s.); bi-dist 82.0 vs 76.7% (p=0.04, marginal); bi-ang 85.7 vs 83.0% (p=0.30,
+n.s.); greedy-ang 56.0 vs 31.3% (p=2e-13) - the one clear win, but its control
+collapses under angle scoring because a perfectly duplicated axis degenerates
+angle geometry, so even this is not cleanly "dial signal." Net: the dial's real
+contribution on the most favorable graph ever constructed for it is between
+zero and a few points, pending fresh-query confirmation nobody should bother
+running given Sarkar's 100% at half the exploration.
+
+**Side findings worth keeping:**
+
+1. **Bidirectional rescues even mediocre embeddings**: bi/lmds16 hits 89.3% on
+   ba1k and 82.3% on ba8k (greedy: 44.0 / 18.3%) - the protocol contributes more
+   than this entire embedding family.
+2. **LMDS improves sharply when weights carry metric content**: greedy/lmds16
+   13.3% on unit pso2k vs 47.3% on pso2k-w - graph distances become honest
+   hyperbolic distances and the MDS embedding stops lying.
+3. Methodological: the dial_weight normalization amplifying a numerically-zero
+   channel is a footgun - any future stacked embedding should check residual
+   content (e.g. corr with existing axes) before rescaling a channel to parity.
+
+**Verdict:** clock3d does not compete with Sarkar on scale-free graphs in any
+cell, and its apparent edge over its own base map is mostly (unit-weight: entirely)
+an axis-rescaling artifact. Combined with Phase 5b, the clock program is fully
+closed: distance-as-angle adds nothing on roads (well-posed version, causal
+ablation) and nothing on scale-free graphs (best-case weighted version,
+deconfounded control).
+
+## Phase 5d: compass routing in hyperbolic space - the angle rule does NOT transfer
+
+**Question:** on Athens true coordinates the compass rule (angularly closest neighbor
+wins) beats distance-greedy 25.7 vs 22.3% (bi 45.0 vs 42.3). Does it also win on
+hyperbolic embeddings, where all our routing so far used the distance score?
+
+**Machinery.** `hyperbolic_compass_score` (routing/greedy.py): the angle at the current
+node between the geodesics toward neighbor and target. The Poincare disk is conformal,
+so the hyperbolic angle equals the Euclidean angle between the geodesics' initial
+directions; Mobius-translating the current point to the origin turns both geodesics
+into straight lines, where the direction toward q is just the translated image of q.
+4 tests: reduces exactly to angle_score at the origin; invariant under Mobius
+translations (hyperbolic isometries) to 1e-9; collinear extremes; degeneracies.
+Expectation was recorded in advance as genuinely uncertain, with the "against" reason
+being that Kleinberg's delivery guarantee is a *distance*-monotonicity theorem.
+
+**Results** (`experiments/phase5d_hyperbolic_compass.py` ->
+`results/phase5d_hyperbolic_compass.csv`; same graphs/queries as Phase 5):
+
+| graph | greedy hdist | greedy hcomp | bi hdist | bi hcomp | McNemar (greedy) |
+|---|---|---|---|---|---|
+| ba1k | **99.7%** | 93.0% | 100% | 99.7% | 0/20, p=2e-6 |
+| hk1k | **96.0%** | 86.3% | 100% | 99.7% | 6/35, p=5e-6 |
+| ba8k | **79.7%** | 76.0% | 99.7% | 97.3% | 23/34, n.s. (bi: 1/8, p=0.04) |
+| hk8k | **70.7%** | 59.3% | 93.7% | 83.0% | 34/68, p=1e-3 |
+| pso2k sarkar | **98.3%** | 90.7% | 100% | 99.0% | 2/25, p=6e-6 |
+| pso2k truth | 100% | 99.7% | 100% | 100% | 0/1, n.s. |
+
+**Findings.**
+
+1. **Compass loses to distance-greedy on every Sarkar embedding** (significant on 4 of
+   5 graphs for greedy; on hk8k for bi too), with worse stretch and more exploration
+   everywhere. The Athens result inverts in hyperbolic space.
+2. **The mechanism is the one recorded in advance:** Sarkar embeddings carry most of
+   their information in the radial coordinate (depth in the tree), and the delivery
+   guarantee is distance-monotonicity. The compass rule throws the radial signal away.
+   Supporting evidence: on the *continuous* ground-truth embedding (pso2k truth, no
+   tree structure) compass is statistically indistinguishable from distance (99.7 vs
+   100%) - the gap is specific to tree embeddings, not to hyperbolic geometry per se.
+3. **The score rule must match the geometry, like the geometry must match the
+   topology.** The full pattern: angle rule wins on flat, honest, planar maps (Athens
+   +3.4 pts); distance rule wins on hyperbolic tree embeddings (up to +11 pts). Neither
+   rule is universally better - a second, smaller 2x2 sitting inside the first.
+
+**Status:** hyperbolic routing stays on the distance score everywhere; compass stays
+the Athens/Euclidean recommendation. No tuned parameters (two fixed rules, paired
+tests). Open items unchanged: d-D Sarkar, weighted Sarkar, CAIDA.
+
+## Phase 5e: curvature relief on Athens - well-posed, harmless, and null
+
+**Spec (user):** keep the geographic map as the flat plane; lift winding roads out of
+it on y so embedded edge lengths equal true road lengths, linearly, 1 m of excess road
+= 1 m of displacement: |y_v - y_u| = sqrt(w^2 - chord^2). Unlike the closed clock
+program this puts distance on a *length* channel (symmetric under reversal,
+geometrically well-posed) and the solved relief aggregates curvature globally -
+information a router cannot read from its incident edges. Solved by 1D stress
+majorization (fix signs from current y, sparse least squares, iterate to sign
+fixpoint; exact on trees). `src/compass/embedding/relief.py`, 4 tests (exact lift,
+flat straight roads, determinism). Expectation recorded in advance: uncertain.
+
+**Results** (`experiments/phase5e_relief.py` -> `results/phase5e_relief.csv`; same 300
+seed-42 Athens queries; both score rules, both protocols):
+
+| algorithm | true2d | relief | McNemar (wins/losses) |
+|---|---|---|---|
+| greedy-ang | 25.7% | 26.0% | 2/1, p=1.0 |
+| bi-ang | 45.0% | 45.3% | 5/4, p=1.0 |
+| greedy-dist | 22.3% | 22.7% | 1/0, p=1.0 |
+| bi-dist | 42.3% | 42.7% | 1/0, p=1.0 |
+
+**Findings.**
+
+1. **Null across the board** - 3-9 discordant queries out of 300 per comparison,
+   p = 1.0 everywhere. Explored counts and stretch identical to the flat map.
+2. **Why it cannot move the needle on Athens:** the relief is tiny relative to the
+   map (std 71 m, max 507 m, on a km-scale city) because OSM intersection-to-
+   intersection segments are nearly straight - excess ~ 0 for most edges. And the
+   failures it could in principle fix (cost misestimation from winding roads) are not
+   Athens' failure mode, which is one-way traps and local minima (Phase 4b/5).
+3. **The channel argument is confirmed from the other side.** The dial (angle channel)
+   actively subtracted 10-22 points (Phase 5b); the relief (length channel) is
+   *harmless* - honest distance information on the symmetric channel costs nothing
+   even when it adds nothing. Where it could matter: networks whose edge lengths
+   genuinely exceed chords (mountain roads, ferries, transit) or amplified relief
+   (y scaled up) - but amplification reintroduces the angle-distortion trade-off and
+   would be parameter tuning subject to fresh-query confirmation.
+
+**Verdict:** relief is the first weight-encoding embedding that does not hurt - the
+length channel is the right home - but on Athens there is nothing for it to encode.
+The hyperbolic analog (weighted Sarkar, weights as radial step lengths) remains the
+open item where the same idea has real content to work with.
+
+## Phase 5f: the topology plane - cutting geography out of xz collapses everything
+
+**Spec (user):** same lift concept, "fucked up a bit" - the xz plane is no longer the
+original map but pure interconnection geometry (force-directed spring layout, weights
+deliberately ignored; paths as connective tissue between separated clusters, the node
+cloud being what a Delaunay triangulation would triangulate). Distance is cut from the
+plane entirely; the full road length lands on y: |y_v - y_u| = w (sign-iteration least
+squares, y RMS balanced to plane RMS with the 5c footgun guard). Router recalculates
+the 3D vector to target at each node; compass and distance scores, greedy and
+bidirectional. Expectation recorded in advance: Phase 3 predicts the manufactured
+plane scrambles locality; whether the metric y axis recovers anything was the unknown.
+
+**Results** (`experiments/phase5f_topology_plane.py` ->
+`results/phase5f_topology_plane.csv`; same 300 seed-42 Athens queries; spring layout
+150s on 8,343 nodes, distance-axis solve 0.8s):
+
+| algorithm | true2d | topo2d (plane only) | topo3d (plane + distance axis) |
+|---|---|---|---|
+| greedy-ang | 25.7% | 3.7% | 2.3% |
+| bi-ang | 45.0% | 5.7% | 5.7% |
+| greedy-dist | 22.3% | 4.0% | 0.3% |
+| bi-dist | 42.3% | 5.3% | 4.7% |
+
+McNemar: topo3d vs topo2d - n.s. everywhere except greedy-dist, where the distance
+axis significantly *hurts* (1 win / 12 losses, p=3.4e-3). topo3d vs true2d -
+catastrophic (losses 66-119 of 300, p down to 1.8e-34).
+
+**Findings.**
+
+1. **The spring plane alone collapses to 3.7-5.7%**, joining LMDS (~3%) and KK
+   (inverted) in the Phase 3 graveyard: any Euclidean plane manufactured from
+   connectivity scrambles the local geographic correspondence greedy consumes. "Pure
+   geometry of the interconnections" is precisely the information that does NOT
+   suffice on a road network.
+2. **The distance axis cannot compensate for a dishonest plane** - null on three
+   protocol/score combinations, negative on the fourth. y is a 1D embedding of a 2D
+   city metric (inherently high distortion), and a metric modifier on a scrambled
+   plane modifies noise. Together with 5e this brackets the length channel: harmless
+   on an honest plane, helpless on a dishonest one. The plane carries the routing
+   signal; y is at best a small modifier.
+3. **Bidirectional amplifies workable maps but cannot fix broken ones**: bi lifted
+   lmds16 to 80-90% on scale-free graphs (5c) yet lifts topo2d only to 5.7% here -
+   same pattern as athens/sarkar (5%). Protocol rescues require a map that is at
+   least locally right.
+
+**Verdict:** negative, with a clean two-way ablation. On road networks the xz plane
+must be the geographic map; connectivity layouts belong to the hyperbolic side (where
+Sarkar already does this job properly). The 3D lift family is now fully mapped:
+honest plane + excess lift = null (5e); topology plane + full lift = collapse (5f);
+the only standing winner over raw geography remains the protocol (bidirectional,
+Phase 5).
+
+## Phase 5g: weighted Sarkar - the radial channel carries weights safely but buys nothing
+
+**Build.** `weighted_sarkar_coords(adj, scale="linear"|"log")` in embedding/sarkar.py:
+the fixed step tau is replaced by per-edge radial lengths proportional to the (scaled)
+edge weight, normalized so the heaviest root-to-leaf path spends the 30-unit precision
+budget. Shares the BFS-tree/Mobius placement skeleton (refactored into _bfs_tree/_place;
+unweighted behavior reproduced exactly - regression-tested to 1e-12). 5 new tests: star
+radial distances match scaled weights, chains compose additively (degree-2 nodes
+continue straight, so d(0,2) = d(0,1) + d(1,2) on one geodesic), log compresses heavy
+tails, and **greedy delivery stays 100% on weighted random trees** - the Kleinberg
+guarantee survives varying step lengths. 86 tests total.
+
+**Results** (`experiments/phase5g_weighted_sarkar.py` ->
+`results/phase5g_weighted_sarkar.csv`; pso2k-w = PSO graph with true hyperbolic edge
+lengths, the best case a weighted embedding could ask for; same seed-42 queries):
+
+| graph | algorithm | success | stretch | paired vs sarkar |
+|---|---|---|---|---|
+| pso2k-w | greedy/sarkar | 98.3% | 1.20 | - |
+| pso2k-w | greedy/wsark-lin | 94.7% | 1.18 | success +0/-11, p=1e-3 |
+| pso2k-w | bi/sarkar | 100% | 1.12 | - |
+| pso2k-w | bi/wsark-lin | 99.7% | 1.14 | stretch better/worse 14/32, p=0.011 |
+| pso2k-w | bi/wsark-log | 100% | 1.13 | stretch better/worse 4/14, p=0.031 |
+| pso2k-w | bi/truth | 100% | 1.02 | (the ceiling) |
+| athens | all variants | 2.7-5.0% | - | all n.s. - one-way edges untouched |
+
+**Findings.**
+
+1. **Metric honesty trades against separation, and separation is what routing needs.**
+   Weighting means light edges get *short* radial steps, and short steps crowd
+   siblings - the same crowding that causes the 8k ceiling. Linear weighting costs
+   11 greedy successes (p=1e-3) and makes stretch *worse* on paired sign tests
+   despite similar means. The unweighted construction's uniform budget-maximal steps
+   are already the right allocation.
+2. **The stretch gap to truth (1.12 vs 1.02) is tree detours, not step dishonesty.**
+   Making tree-path distances honest cannot help routes that detour through the tree
+   in the first place; truth coordinates win because they use the full graph geometry,
+   not because their distances are better calibrated.
+3. **The weights-into-geometry program is now complete, and the answer is: don't.**
+   Angle channel: actively subtracts (5b/5c). Euclidean length channel: harmless but
+   null on an honest plane (5e), helpless on a dishonest one (5f). Hyperbolic radial
+   channel: safe for delivery but costs separation and buys no stretch (5g). In every
+   case the router already reads edge weights for free from the adjacency; geometry's
+   one job is locality/topology, and every attempt to make it also carry the metric
+   has been neutral at best.
+
+**Verdict:** negative-leaning null; unweighted Sarkar remains the scale-free champion.
+Remaining open items: d-dimensional Sarkar (the one embedding idea still standing,
+targets crowding directly), CAIDA AS snapshot, notebook updates for 5d-5g.
+
+## Phase 5h: 3D Sarkar - the crowding ceiling is gone; 100% pure greedy on every scale-free graph
+
+**Build.** `sarkar_nd_coords(adj, dim, seed)` in embedding/sarkar.py: the same BFS-tree
+construction in the d-dimensional Poincare ball. Children fan out on a (d-1)-sphere
+instead of a circle (seeded repulsion code, cached per fan-out size, rotated so one
+slot faces the parent); Mobius translation generalizes via gyrovector addition. The
+radial precision budget (depth x tau <= ~30) is dimension-independent - what dimension
+buys is *separation at the same tau*, which Phase 4 measured as the cause of the 8k
+ceiling. Numerical note that mattered: the textbook gyrovector denominator
+1 + 2<a,b> + |a|^2|b|^2 cancels catastrophically when translating a nearby near-rim
+point to the origin (it is the *square* of the 2D complex denominator's conditioning);
+the exact refactoring |a+b|^2 + (1-|a|^2)(1-|b|^2) has only non-negative terms and
+fixes it. Points are also projected back to norm <= 1-1e-12 after each step. 5 tests:
+gyrovector form matches the 2D complex form to 1e-12, Mobius translation is an
+isometry in 3D, rotation/sphere-code properties, the tree-delivery theorem gate in 3D
+and 4D, BA-500 sanity. 91 tests total.
+
+**Results** (`experiments/phase5h_sarkar_nd.py` -> `results/phase5h_sarkar_nd.csv`;
+same seed-42 queries; sarkar = 2D control):
+
+| graph | greedy 2D | greedy 3D | bi 2D | bi 3D | stretch 2D->3D (greedy) | McNemar greedy |
+|---|---|---|---|---|---|---|
+| ba1k | 99.7% | **100%** | 100% | 100% | 1.48 -> 1.23 | 1/0 |
+| hk1k | 96.0% | **100%** | 100% | 100% | 1.20 -> 1.08 | 12/0, p=5e-4 |
+| ba8k | 79.7% | **100%** | 99.7% | 100% | 3.17 -> 1.24 | 61/0, p=9e-19 |
+| hk8k | 70.7% | **100%** | 93.7% | 100% | 2.23 -> 1.27 | 88/0, p=6e-27 |
+| pso2k | 98.3% | **100%** | 100% | 100% | 1.14 -> 1.04 | 5/0 |
+| athens | 3.0% | 3.0% | 5.0% | 6.3% | - | all n.s. |
+
+**Pure memoryless greedy: 100% delivery on every scale-free benchmark, exploring ~7
+nodes against Dijkstra's ~4,000, at stretch 1.04-1.27. Zero queries lost anywhere.**
+Confirmed on 2,000 fresh seed-43 queries per 8k graph: 4,000/4,000 delivered. 5D adds
+nothing over 3D (identical success, near-identical stretch): separation saturates at
+the first extra dimension. No parameters were tuned (dim 3 and 5 both reported; tau
+and root from the precision argument as always).
+
+**Why the mechanism checks out:** scale-free crowding is hub fan-out. A BFS tree
+rooted in the hub core is shallow (tau stays large), but hubs place hundreds of
+children - on a circle at 8k that is ~1 degree apart, below double-precision
+resolution at depth; on a sphere the same fan-out sits ~10+ degrees apart. The fix
+lands exactly where the diagnosis pointed.
+
+**Athens is the differential diagnostic, and it confirms the 4b causal split:** 3D
+removes crowding (cause 1) yet Athens stays at 3-6% - so the binding constraint there
+was always the 58% one-way edges (cause 2), which break the tree-delivery theorem and
+which no geometry can fix. The 2x2 law stands untouched.
+
+**Verdict: this is the project's headline result.** On scale-free topology, pure
+greedy on 3D Sarkar coordinates - one O(V+E) BFS pass plus spherical fan-out, no
+global state, no memory, no backtracking, not even bidirectionality needed - delivers
+100% at stretch ~1.25 while touching ~0.2% of the nodes Dijkstra settles. It clears
+the BPK 2010 literature bar (~97%, stretch ~1.1, with ML-fitted coordinates) using
+purely combinatorial construction. Remaining open: CAIDA AS snapshot (real-world
+validation), notebooks for 5d-5h.
+
+## Related-work positioning: Sala et al. 2018 and HS-DTE (ICML 2025)
+
+**Confirmations.** Our measured float64 budget (depth x tau <= ~30) and the 2D 8k
+ceiling are Sala et al.'s precision-fidelity tradeoff observed as *routing* failure;
+their log(max-degree) angular-resolution term is our hub-crowding diagnosis, and their
+d-dimensional spherical-code generalization predicts exactly what Phase 5h measured
+(separation, not radial budget, is what dimension buys). HS-DTE (van Spengler &
+Mettes, ICML 2025, "Low-distortion and GPU-compatible Tree Embeddings", arXiv
+2502.17130) names the same two limitations we hit independently: poorly separated
+hypersphere placements (their "highly separated" optimization ~ our repulsion code)
+and precision arithmetic vs real hardware (their floating-point expansions; our
+factored gyrovector form |a+b|^2 + (1-|a|^2)(1-|b|^2) solved the conditioning half in
+plain float64).
+
+**Key difference - the objective.** Sala/HS-DTE optimize embedding *distortion*; we
+optimize *delivery*. Phase 5g is where these anti-correlate: weighted steps improve
+metric honesty but cost routing success (separation loss). Neither paper reports
+greedy success rates; the routing-side relatives are BPK 2010 (~97%/1.1 bar, which
+3D Sarkar clears at 100%/~1.25) and Blasius/Friedrich et al., JEA 2020.
+
+**Pros of ours:** end-to-end plain float64 (construction AND every query-time distance
+comparison - a systems advantage for decentralized routing), O(V+E) with no training,
+routing-complete evaluation with paired tests + fresh-query confirmation, and an
+honest failure map (directed roads). **Cons:** the ~30 budget will re-hit at greater
+depth (HS-DTE's expansion arithmetic is the scaling answer; natural hybrid = their
+arithmetic under our evaluation); "5D adds nothing" is benchmark-specific (fan-out
+bound); repulsion has no provable separation bound (vs spherical codes); we do not
+measure distortion; static construction; CAIDA validation still open.

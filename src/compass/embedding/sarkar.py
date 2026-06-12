@@ -56,24 +56,10 @@ def _approx_center(adj: dict):
     return path[len(path) // 2]
 
 
-def sarkar_coords(
-    adj: dict,
-    root=None,
-    tau: float | None = None,
-) -> dict[int, np.ndarray]:
-    """Embed a BFS spanning tree of ``adj`` into the Poincare disk.
-
-    ``root`` defaults to the approximate graph center (shallowest BFS
-    tree; on scale-free graphs this lands in the hub core). ``tau`` is
-    the hyperbolic edge length; the default spends the double-precision
-    depth budget evenly across the deepest branch.
-    """
-    if root is None:
-        root = _approx_center(adj)
-
+def _bfs_tree(adj: dict, root) -> tuple[dict, dict, list]:
+    """BFS spanning tree: (children, parent, placement order)."""
     children: dict = {n: [] for n in adj}
     parent: dict = {root: None}
-    depth: dict = {root: 0}
     order = [root]
     queue = deque([root])
     while queue:
@@ -81,20 +67,17 @@ def sarkar_coords(
         for v in adj[u]:
             if v not in parent:
                 parent[v] = u
-                depth[v] = depth[u] + 1
                 children[u].append(v)
                 order.append(v)
                 queue.append(v)
     if len(parent) < len(adj):
         raise ValueError(f"{len(adj) - len(parent)} nodes unreachable from root {root!r}")
+    return children, parent, order
 
-    if tau is None:
-        # longer edges separate children better and never hurt, so spend
-        # the whole double-precision radius budget on the deepest node
-        # (see compass.geometry.hyperbolic): depth * tau <= ~30
-        tau = 30.0 / max(1, max(depth.values()))
 
-    step = math.tanh(tau / 2.0)  # Euclidean radius of one hyperbolic step from the origin
+def _place(children: dict, parent: dict, order: list, root, tau_of) -> dict:
+    """Lay the tree out in the disk; ``tau_of(v)`` is the hyperbolic
+    length of the edge parent(v) -> v."""
     pos: dict = {root: 0j}
     for u in order:
         kids = children[u]
@@ -111,7 +94,188 @@ def sarkar_coords(
             phi = cmath.phase(w_parent)
             offset = 1
         for k, c in enumerate(kids):
+            step = math.tanh(tau_of(c) / 2.0)  # Euclidean radius of the step at the origin
             w = step * cmath.exp(1j * (phi + 2.0 * math.pi * (k + offset) / slots))
             pos[c] = (w + z) / (1 + z.conjugate() * w)  # translate back to u's position
+    return pos
 
+
+def sarkar_coords(
+    adj: dict,
+    root=None,
+    tau: float | None = None,
+) -> dict[int, np.ndarray]:
+    """Embed a BFS spanning tree of ``adj`` into the Poincare disk.
+
+    ``root`` defaults to the approximate graph center (shallowest BFS
+    tree; on scale-free graphs this lands in the hub core). ``tau`` is
+    the hyperbolic edge length; the default spends the double-precision
+    depth budget evenly across the deepest branch.
+    """
+    if root is None:
+        root = _approx_center(adj)
+    children, parent, order = _bfs_tree(adj, root)
+
+    if tau is None:
+        # longer edges separate children better and never hurt, so spend
+        # the whole double-precision radius budget on the deepest node
+        # (see compass.geometry.hyperbolic): depth * tau <= ~30
+        depth = 0
+        d = dict.fromkeys(adj, 0)
+        for v in order[1:]:
+            d[v] = d[parent[v]] + 1
+            depth = max(depth, d[v])
+        tau = 30.0 / max(1, depth)
+
+    pos = _place(children, parent, order, root, lambda _c: tau)
+    return {n: np.array([p.real, p.imag]) for n, p in pos.items()}
+
+
+def _mobius_add(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Mobius addition in the d-dimensional Poincare ball (gyrovector form).
+
+    ``_mobius_add(z, w)`` translates ``w`` by ``z`` (the isometry moving
+    the origin to ``z``); ``_mobius_add(-z, w)`` moves ``z``'s frame to
+    the origin. Reduces to (w + z)/(1 + conj(z) w) in 2D.
+    """
+    # factored form: 1 + 2<a,b> + |b|^2 = |a+b|^2 + (1-|a|^2) and
+    # 1 + 2<a,b> + |a|^2|b|^2 = |a+b|^2 + (1-|a|^2)(1-|b|^2), so every
+    # term is non-negative - the textbook form cancels catastrophically
+    # when translating a nearby near-rim point to the origin
+    s = a + b
+    ss = float(s @ s)
+    da = 1.0 - float(a @ a)
+    db = 1.0 - float(b @ b)
+    return ((ss + da) * a + da * b) / (ss + da * db)
+
+
+def _rotation_to(u: np.ndarray, v: np.ndarray) -> np.ndarray:
+    """Orthogonal matrix mapping unit vector ``u`` to unit vector ``v``."""
+    c = float(u @ v)
+    if c < -1.0 + 1e-12:
+        return np.eye(len(u)) - 2.0 * np.outer(u, u)  # u -> -u reflection
+    w = u + v
+    return np.eye(len(u)) - np.outer(w, w) / (1.0 + c) + 2.0 * np.outer(v, u)
+
+
+def _sphere_points(k: int, dim: int, seed: int) -> np.ndarray:
+    """k approximately uniformly separated unit vectors on the (dim-1)-sphere.
+
+    Seeded random start + pairwise repulsion; deterministic per (k, dim,
+    seed) so every node with the same fan-out reuses the same code,
+    rotated into its own frame.
+    """
+    if k == 1:
+        e = np.zeros(dim)
+        e[0] = 1.0
+        return e[None, :]
+    rng = np.random.default_rng(seed + 7919 * k)
+    x = rng.standard_normal((k, dim))
+    x /= np.linalg.norm(x, axis=1, keepdims=True)
+    for _ in range(100):
+        diff = x[:, None, :] - x[None, :, :]
+        dist = np.linalg.norm(diff, axis=2) + np.eye(k)  # avoid self-division
+        x += (0.3 / k) * (diff / dist[..., None] ** 3).sum(axis=1)
+        x /= np.linalg.norm(x, axis=1, keepdims=True)
+    return x
+
+
+def sarkar_nd_coords(
+    adj: dict,
+    root=None,
+    tau: float | None = None,
+    dim: int = 3,
+    seed: int = 42,
+) -> dict[int, np.ndarray]:
+    """Sarkar embedding in the d-dimensional Poincare ball.
+
+    Identical construction to :func:`sarkar_coords` except children fan
+    out on a (dim-1)-sphere instead of a circle - a sphere has vastly
+    more angular room, which attacks crowding directly: the radial
+    precision budget (depth * tau <= ~30) is dimension-independent, but
+    sibling *separation* at a given tau grows with dimension. The parent
+    direction still takes one slot (the spherical code is rotated so its
+    first point faces the parent).
+    """
+    if dim < 2:
+        raise ValueError("dim must be >= 2")
+    if root is None:
+        root = _approx_center(adj)
+    children, parent, order = _bfs_tree(adj, root)
+
+    if tau is None:
+        d = dict.fromkeys(adj, 0)
+        depth = 0
+        for v in order[1:]:
+            d[v] = d[parent[v]] + 1
+            depth = max(depth, d[v])
+        tau = 30.0 / max(1, depth)
+    step = math.tanh(tau / 2.0)
+
+    # the gyrovector form rounds less kindly than 2D complex division at
+    # the rim, so project every point back inside the representable ball
+    # (the same 1e-12 edge the precision budget already targets)
+    max_norm = 1.0 - 1e-12
+
+    pos: dict = {root: np.zeros(dim)}
+    for u in order:
+        kids = children[u]
+        if not kids:
+            continue
+        z = pos[u]
+        if u == root:
+            dirs = _sphere_points(len(kids), dim, seed)
+        else:
+            w_parent = _mobius_add(-z, pos[parent[u]])
+            nrm = np.linalg.norm(w_parent)
+            if nrm < 1e-15:  # parent indistinguishable at this precision
+                p_hat = np.zeros(dim)
+                p_hat[0] = 1.0
+            else:
+                p_hat = w_parent / nrm
+            pts = _sphere_points(len(kids) + 1, dim, seed)
+            dirs = pts[1:] @ _rotation_to(pts[0], p_hat).T
+        for direction, c in zip(dirs, kids, strict=True):
+            p = _mobius_add(z, step * direction)
+            n = float(np.linalg.norm(p))
+            if n >= max_norm:
+                p = p * (max_norm / n)
+            pos[c] = p
+
+    return pos
+
+
+def weighted_sarkar_coords(
+    adj: dict,
+    root=None,
+    scale: str = "linear",
+    budget: float = 30.0,
+) -> dict[int, np.ndarray]:
+    """Sarkar embedding with edge weights as radial step lengths.
+
+    Each tree edge gets a hyperbolic length proportional to its weight
+    (``scale="linear"``) or to log1p(weight) (``"log"``, for heavy-tailed
+    weights), normalized so the heaviest root-to-leaf path spends exactly
+    the double-precision radius ``budget``. Tree-path distances then
+    compose: the hyperbolic distance between two nodes approximates the
+    (scaled) weighted length of their tree path - the metric-honest
+    version of the fixed-step construction, putting distance on the
+    radial channel where Phases 3b-5f showed it must live.
+    """
+    if scale not in ("linear", "log"):
+        raise ValueError(f"unknown weight scale: {scale!r}")
+    if root is None:
+        root = _approx_center(adj)
+    children, parent, order = _bfs_tree(adj, root)
+
+    scaled = {
+        v: adj[parent[v]][v] if scale == "linear" else math.log1p(adj[parent[v]][v])
+        for v in order[1:]
+    }
+    wdepth = dict.fromkeys(adj, 0.0)
+    for v in order[1:]:
+        wdepth[v] = wdepth[parent[v]] + scaled[v]
+    factor = budget / max(wdepth.values())
+
+    pos = _place(children, parent, order, root, lambda c: scaled[c] * factor)
     return {n: np.array([p.real, p.imag]) for n, p in pos.items()}

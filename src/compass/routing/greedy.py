@@ -13,6 +13,7 @@ A score function maps (current_pos, neighbor_pos, target_pos) -> float,
 lower is better.
 """
 
+import cmath
 from collections.abc import Callable
 
 import numpy as np
@@ -54,6 +55,29 @@ def hyperbolic_distance_score(
     (Kleinberg 2007), so delivery on the tree is guaranteed.
     """
     return poincare_distance(neighbor, target)
+
+
+def hyperbolic_compass_score(
+    current: np.ndarray, neighbor: np.ndarray, target: np.ndarray
+) -> float:
+    """Angle at the current node between the geodesics toward neighbor and target.
+
+    The compass rule ("directionally closest wins, not the shortest")
+    transplanted to the Poincare disk. The disk model is conformal, so the
+    hyperbolic angle equals the Euclidean angle between the geodesics'
+    initial directions - and Mobius-translating the current point to the
+    origin turns both geodesics into straight lines through it, where the
+    initial direction toward q is simply the translated image of q.
+    2D Poincare-disk coordinates only. Degenerate directions score 0.
+    """
+    z = complex(current[0], current[1])
+    du = complex(neighbor[0], neighbor[1])
+    dt = complex(target[0], target[1])
+    du = (du - z) / (1 - z.conjugate() * du)
+    dt = (dt - z) / (1 - z.conjugate() * dt)
+    if du == 0 or dt == 0:
+        return 0.0
+    return abs(cmath.phase(du * dt.conjugate()))
 
 
 def blended_score(alpha: float, beta: float) -> ScoreFn:

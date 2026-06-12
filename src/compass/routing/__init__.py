@@ -41,6 +41,7 @@ from compass.routing.greedy import (  # noqa: E402
     blended_score,
     distance_score,
     greedy,
+    hyperbolic_compass_score,
     hyperbolic_distance_score,
 )
 
@@ -57,6 +58,7 @@ __all__ = [
     "greedy",
     "greedy_backtrack",
     "greedy_bidirectional",
+    "hyperbolic_compass_score",
     "hyperbolic_distance_score",
     "reverse_adjacency",
     "single_source_distances",

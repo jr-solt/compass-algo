@@ -10,25 +10,37 @@ Modules:
   per-block normalization (geography + dial at 50/50, Phase 3c)
 - ``sarkar``       -- combinatorial hyperbolic embedding of a BFS spanning
   tree into the Poincare disk (Phase 4)
-- ``sarkar``    -- constructive hyperbolic embedding: Sarkar's combinatorial
-  construction on a spanning tree, mapped into the Poincare disk (planned)
+- ``clock3d``      -- two-pass 3D clock: compass map on xz, distance dial as
+  least-squares slopes on xy (Phase 5b)
+- ``relief``       -- road curvature lifted onto y, 1 m per excess meter, so
+  embedded edge lengths match true road lengths (Phase 5e)
 
 All generators take a fixed random seed for reproducibility.
 """
 
+from compass.embedding.clock3d import clock3d_coords
 from compass.embedding.clock_coords import clock_bfs_coords, clock_dial_coords
 from compass.embedding.compose import stack_coords
 from compass.embedding.layouts import kamada_kawai_coords, spring_coords
 from compass.embedding.pivot_mds import landmark_mds_coords, select_landmarks
-from compass.embedding.sarkar import sarkar_coords
+from compass.embedding.relief import relief_coords
+from compass.embedding.sarkar import (
+    sarkar_coords,
+    sarkar_nd_coords,
+    weighted_sarkar_coords,
+)
 
 __all__ = [
+    "clock3d_coords",
     "clock_bfs_coords",
     "clock_dial_coords",
     "kamada_kawai_coords",
     "landmark_mds_coords",
+    "relief_coords",
     "sarkar_coords",
+    "sarkar_nd_coords",
     "select_landmarks",
     "spring_coords",
     "stack_coords",
+    "weighted_sarkar_coords",
 ]
