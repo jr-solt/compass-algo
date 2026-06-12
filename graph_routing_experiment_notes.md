@@ -1203,3 +1203,49 @@ repulsion codes used in Phase 5h - and replication below validates the change.
 
 **Status:** headline de-risked on all four axes. Tier 2 next: BC-tree (stretch lever,
 now gatekeeper-approved), then the size/depth sweep.
+
+## Phase 6b: BC-trees - the JEA stretch lever is real, and it is precision-coupled
+
+**Setup** (`experiments/phase6b_bctree.py` -> `results/phase6b_bctree.csv`). Three
+spanning trees under the same 3D construction: BFS (control), the JEA
+betweenness-centrality maximum spanning tree (`bc_spanning_tree`, 256-pivot
+approximate betweenness), and a depth-preserving hybrid (`bc_bfs_tree`: every node
+keeps its exact BFS depth, but picks the highest-betweenness edge among its
+depth-minimal parents - the lever at zero depth cost). Watch-item recorded in
+advance: BC-trees can come out deeper, shrinking tau.
+
+**Results (greedy success / stretch; bi in parens):**
+
+| graph | bfs | bc | bcbfs | depth bfs/bc/bcbfs |
+|---|---|---|---|---|
+| ba1k | 100% / 1.23 (1.14) | 100% / **1.09** (1.06) | 100% / 1.23 (1.11) | 6 / 5 / 6 |
+| hk1k | 100% / 1.08 | 100% / 1.09 | 100% / 1.07 | 5 / 6 / 5 |
+| ba8k | 100% / 1.22 (1.12) | **84.7% / 4.50** (99.3/2.53) | 100% / 1.23 (1.13) | 6 / **9** / 6 |
+| hk8k | 100% / 1.27 (1.15) | **79.0% / 2.26** (96.7/1.80) | 100% / 1.27 (1.14) | 6 / **8** / 6 |
+| pso2k | 100% / 1.05 (1.04) | 100% / 1.03 (1.02) | 100% / **1.03** (1.02) | 5 / 6 / 5 |
+
+Paired sign tests: bc on ba1k is a decisive stretch win (107/27, p=2e-12) - the JEA
+lever verified; bc on ba8k/hk8k is a decisive loss on BOTH success (0/-46, 0/-63) and
+stretch (22/202, 57/123) - the watch-item fired: 2-3 extra depth levels shrink tau
+from 5.0 to ~3.3 and the crowding ceiling returns even in 3D. The hybrid never loses
+(success 100% everywhere, no significant stretch regressions) but captures only a
+small slice of the win: significant on pso2k (37/16, p=5e-3; 1.05->1.03) and ba1k bi
+(40/19, p=9e-3), null at 8k - with parents constrained to BFS depth, the tie-break
+freedom is too small to matter on BA-family graphs.
+
+**Findings.**
+
+1. **The JEA stretch lever is real (ba1k: 1.23 -> 1.09) but inherently spends tree
+   depth, and depth is the float64 budget.** Their MPFR construction never pays for
+   depth; ours does. Under a fixed precision budget, tree choice trades stretch
+   against separation - and separation is binding at 8k.
+2. **This is the third instance of the project's central tradeoff**: weighted radial
+   steps (5g), float32-sized budgets (6a), and now BC-trees all spend the precision
+   budget on something other than sibling separation, and all lose. Geometry quality
+   under fixed precision IS separation.
+3. **Production guidance**: BFS tree at scale (safe, 100%); bcbfs where the graph is
+   small/shallow and stretch matters (free, occasionally wins); full BC-tree only
+   with extended-precision construction (the HS-DTE hybrid again).
+
+**Status:** fix-list item 0 closed with a qualified answer. Remaining Tier 2: the
+size/depth sweep. Then CAIDA.

@@ -226,6 +226,7 @@ def sarkar_nd_coords(
     tau: float | None = None,
     dim: int = 3,
     seed: int = 42,
+    tree_adj: dict | None = None,
 ) -> dict[int, np.ndarray]:
     """Sarkar embedding in the d-dimensional Poincare ball.
 
@@ -236,12 +237,18 @@ def sarkar_nd_coords(
     sibling *separation* at a given tau grows with dimension. The parent
     direction still takes one slot (the spherical code is rotated so its
     first point faces the parent).
+
+    ``tree_adj``: optional adjacency of a spanning tree over the same
+    nodes to embed instead of the BFS tree of ``adj`` (the spanning-tree
+    choice is the dominant stretch lever - Blasius et al. 2020). The
+    root and depth budget are then derived from that tree.
     """
     if dim < 2:
         raise ValueError("dim must be >= 2")
+    source = tree_adj if tree_adj is not None else adj
     if root is None:
-        root = _approx_center(adj)
-    children, parent, order = _bfs_tree(adj, root)
+        root = _approx_center(source)
+    children, parent, order = _bfs_tree(source, root)
 
     if tau is None:
         d = dict.fromkeys(adj, 0)

@@ -141,3 +141,101 @@ def toy_geometric_graph(n: int = 50, radius: float = 0.25, seed: int = 42) -> nx
         pv = np.asarray(graph.nodes[v]["pos"])
         graph.edges[u, v]["weight"] = float(np.linalg.norm(pu - pv))
     return graph
+
+
+def _edge_betweenness(adj: dict, k_samples: int, seed: int) -> tuple[nx.Graph, dict]:
+    """Undirected nx view of ``adj`` plus approximate edge betweenness."""
+    graph = nx.Graph()
+    graph.add_nodes_from(adj)
+    for u, nbrs in adj.items():
+        for v, w in nbrs.items():
+            graph.add_edge(u, v, weight=w)
+    k = min(k_samples, graph.number_of_nodes())
+    bc = nx.edge_betweenness_centrality(graph, k=k, seed=seed, weight=None)
+    return graph, bc
+
+
+def bc_spanning_tree(adj: dict, k_samples: int = 256, seed: int = 42) -> dict:
+    """Maximum spanning tree under approximate edge betweenness centrality.
+
+    The spanning-tree choice dominates greedy-embedding stretch (Blasius
+    et al. 2020: random 37.5% -> BFS 18.2% -> BC-tree 14.0% average):
+    edges that carry many shortest paths should be tree edges, so greedy
+    routes that follow the tree follow shortest paths. Betweenness is
+    approximated from ``k_samples`` source pivots (their KADABRA role).
+    Returns the tree as an adjacency dict over the same nodes, suitable
+    for ``sarkar_nd_coords(..., tree_adj=...)``. Caution (Phase 6b):
+    unconstrained BC-trees come out deeper than BFS trees, which shrinks
+    the per-edge budget tau - prefer :func:`bc_bfs_tree` at scale.
+    """
+    graph, bc = _edge_betweenness(adj, k_samples, seed)
+    nx.set_edge_attributes(graph, bc, "bc")
+    tree = nx.maximum_spanning_tree(graph, weight="bc")
+    tree_adj: dict = {v: {} for v in adj}
+    for u, v in tree.edges:
+        w = adj[u].get(v, adj[v].get(u, 1.0))
+        tree_adj[u][v] = w
+        tree_adj[v][u] = w
+    return tree_adj
+
+
+def bc_bfs_tree(adj: dict, k_samples: int = 256, seed: int = 42) -> dict:
+    """BFS-depth spanning tree with parents chosen by betweenness.
+
+    The Phase 6b hybrid: every node keeps its exact BFS depth from the
+    double-sweep center (so the embedding's radial budget is identical
+    to the BFS tree's), but among the depth-minimal neighbors each node
+    picks the parent connected by the highest-betweenness edge - the
+    stretch lever of :func:`bc_spanning_tree` at zero depth cost.
+    """
+    from collections import deque
+
+    _graph, bc = _edge_betweenness(adj, k_samples, seed)
+
+    def bfs(start):
+        parent = {start: None}
+        queue = deque([start])
+        last = start
+        while queue:
+            u = queue.popleft()
+            last = u
+            for v in adj[u]:
+                if v not in parent:
+                    parent[v] = u
+                    queue.append(v)
+        return parent, last
+
+    # double-sweep midpoint, the same root rule the embeddings use
+    _, far1 = bfs(next(iter(adj)))
+    parent, far2 = bfs(far1)
+    path = [far2]
+    while parent[path[-1]] is not None:
+        path.append(parent[path[-1]])
+    root = path[len(path) // 2]
+
+    depth = {root: 0}
+    queue = deque([root])
+    while queue:
+        u = queue.popleft()
+        for v in adj[u]:
+            if v not in depth:
+                depth[v] = depth[u] + 1
+                queue.append(v)
+    if len(depth) < len(adj):
+        raise ValueError(f"{len(adj) - len(depth)} nodes unreachable from root {root!r}")
+
+    def edge_bc(u, v) -> float:
+        return bc.get((u, v), bc.get((v, u), 0.0))
+
+    tree_adj: dict = {v: {} for v in adj}
+    for v in adj:
+        if v == root:
+            continue
+        best = max(
+            (u for u in adj[v] if depth[u] == depth[v] - 1),
+            key=lambda u: edge_bc(u, v),
+        )
+        w = adj[best].get(v, adj[v].get(best, 1.0))
+        tree_adj[best][v] = w
+        tree_adj[v][best] = w
+    return tree_adj
