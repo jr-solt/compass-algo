@@ -1496,3 +1496,64 @@ networks the recorded recommendation stands: true/projected coordinates + angle
 score + bidirectional. Hyperbolic tree embeddings are for graphs that look like
 trees from afar (scale-free, hub-dominated, log-depth) - exactly where Phases 5h-6e
 took them to 100%.
+
+## Literature sweep: d-dimensional hyperbolic greedy routing (2026-06-12)
+
+Targeted sweep before any writeup claim, prompted by the deflation question ("dimension
+is a flat trick everybody knows"). Four threads checked; verdict at the end.
+
+**1. Construction side - the dimension-precision tradeoff is PROVEN, for distortion
+(Sala et al., ICML 2018, re-read of the actual text this time).** Their Section 3.3
+generalizes Sarkar to the ball H^r with spherical codes, and Proposition 3.1 states
+the bound: O((1/eps)(ell/r) log degmax) bits per component for r <= log(degmax)+1,
+flooring at O(ell/eps) beyond. In their own words: "increasing the dimension helps
+with bushy trees (large degmax), but has limited effect on tall trees with small
+degmax" - our two walls, as 2018 theory: dimension divides the fan-out term and
+never the path-length term (their lower bound Omega((ell/eps) log degmax) is the
+depth wall's irreducibility). They never route - greedy routing appears only in
+their related-work survey. Their tau is global (from degmax), not per-node.
+HS-DTE/HypFPE (ICML 2025) extends the same representation thread (hyperspherical
+separation, FPE arithmetic); still no routing.
+
+**2. Routing side with dimension as a variable - exists, with a DIFFERENT dimension
+story (D-Mercator: Jankowski, Allard, Boguna, Serrano, Nat Commun 2023).** Multi-
+dimensional model-based embedding (S^D model-corrected Laplacian eigenmaps + MLE
+into (D+1)-hyperbolic), navigability evaluated by greedy-routing success and
+stretch, D in 1-4. Their finding: success peaks at the network's *native* dimension
+(S2-generated networks route best at D=2) - dimension *matching*, not dimension
+*monotone*. No tree constructions (Sarkar/Kleinberg uncited), no precision
+discussion anywhere. Reconciliation with our monotone ladder (2D 19.7 -> 3D 53.7 ->
+5D 98.3 on CAIDA): theirs is a model-fit phenomenon (likelihood geometry), ours a
+float64-separation phenomenon (tree geometry); different mechanisms, both real.
+
+**3. Guarantees + precision - solved in 2D by other means.** Kleinberg 2007 (every
+graph greedily embeds in H^2 - which is *why* the routing field never needed higher
+dims); Eppstein & Goodrich 2008/2011: O(log n) bits/node greedy routing in H^2 via
+heavy-path decomposition and a custom dyadic representation - the precision problem
+solved by *representation*, where Blasius uses *extended arithmetic* and we use
+*dimension*; three distinct strategies for the same wall. Theory bound (Maymounkov
+prelim): any metric space greedily embedding all n-node graphs needs dimension
+Omega(log n) - dimension as worst-case requirement for guarantees, orthogonal to
+our success-rate-under-float64 question.
+
+**4. Contemporary theory (Chiu, Kaufmann, Lakis, Schaller, ETH, arXiv 2606.02856,
+June 2026):** geometric routing in GIRGs (the d-dim generalization of hyperbolic
+random graphs) - native coordinates, dimension a fixed constant, asymptotic
+success/path-length results, no precision angle. Adjacent, not overlapping.
+
+**Verdict.** Nobody found combines (a) Sarkar-style tree construction in H^d,
+(b) greedy routing *success* as the metric, (c) fixed machine precision as the
+constraint. Sala has (a)+(c) for distortion including the two-wall asymmetry as
+theory; Blasius has (b)+(c) in 2D via MPFR; D-Mercator has (b)+dimension with a
+different mechanism and no (c). Surviving novelty, post-sweep: (i) the *empirical
+transfer* of Sala's Prop 3.1 from distortion to delivery - non-trivial precisely
+because Phase 5g showed distortion and delivery anti-correlate, so the transfer
+could not be assumed; (ii) the measured wall locations under float64 (fan-out
+2D~1k / 3D~32k-100k / 5D beyond; depth ~50 BFS levels) incl. the CAIDA ladder;
+(iii) adaptive per-degree edge lengths in H^d (Blasius's 2D lever composed with
+the d-dim construction via measured sphere-code angles) - unpublished as far as
+found; (iv) stable gyrovector construction, bidirectional protocol results, and
+the negative-results map. Obligation: any writeup must cite Sala Prop 3.1 as the
+theoretical anticipation of the dimension lever and frame our contribution as its
+routing-side confirmation and quantification. Extracted text:
+results/sala2018_fulltext.txt (gitignored).
