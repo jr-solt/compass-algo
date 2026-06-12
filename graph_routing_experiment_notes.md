@@ -1249,3 +1249,56 @@ freedom is too small to matter on BA-family graphs.
 
 **Status:** fix-list item 0 closed with a qualified answer. Remaining Tier 2: the
 size/depth sweep. Then CAIDA.
+
+## Phase 6c: the size/depth sweep - two walls, and dimension is a ladder
+
+**Setup** (`experiments/phase6c_size_depth.py` -> `results/phase6c_size_depth.csv`).
+Two axes deliberately separated: the scale axis (BA/HK at 32k and 100k - depth stays
+7, hub fan-out grows to 668) and the depth axis (uniform random trees n=1k-64k -
+fan-out stays ~7, depth grows ~sqrt(n) from 50 to 453, tau = 30/depth -> 0.07; trees
+make every failure purely the precision wall, since delivery at infinite precision is
+the theorem). Prediction recorded in advance: the depth wall is dimension-independent,
+the fan-out wall is not. Both confirmed.
+
+**Scale axis (success greedy / bi):**
+
+| graph | n | fan-out | 2D | 3D | 5D |
+|---|---|---|---|---|---|
+| ba32k | 32k | 476 | 49.0 / 96.3% | 98.7 / 100% | - |
+| hk32k | 32k | 591 | 29.0 / 71.7% | 90.0 / 98.7% | **100% / 100%** (1.22/1.15) |
+| ba100k | 100k | 668 | 43.3 / 97.0% | 95.3 / **100%** | - |
+
+bi/s3d at 100k: 100% exploring 16 nodes vs dijkstra's 49,879 (~3,000x). The hk32k 5D
+check (one-off, same 300 queries) **falsifies "5D adds nothing"** right where Phase
+5h's caveat said it might: at fan-out ~591 even 3D crowds, and the extra dimensions
+restore 100% at stretch 1.22. Dimension is a scaling ladder - 2D holds to ~1k, 3D to
+~32k-100k (BA), 5D beyond - because sphere-code separation at fixed tau grows with
+dimension while fan-out grows with n.
+
+**Depth axis (trees; stretch is 1.00 whenever delivered):**
+
+| graph | depth | tau | 2D greedy | 3D greedy | 3D bi |
+|---|---|---|---|---|---|
+| tree1k | 50 | 0.60 | 33.7% | 50.7% | 62.0% |
+| tree4k | 115 | 0.26 | 8.3% | 9.3% | 9.3% |
+| tree16k | 178 | 0.17 | 1.3% | 1.7% | 1.7% |
+| tree64k | 453 | 0.07 | 0.0% | 0.0% | 0.3% |
+
+The depth wall sits at ~depth 50 in float64 and is dimension-independent (2D ~ 3D
+from depth 115 on), as predicted: depth spends the radial budget, dimension only buys
+angular room. Athens (depth 76) is well past the wall - Phase 4b's 3% now has a
+quantitative location, not just a cause. Bidirectional helps only near the wall
+(50.7 -> 62.0% at depth 50: meeting in the middle halves the depth each walker must
+resolve) and is powerless deeper.
+
+**The complete failure map of the construction in float64:**
+
+- fan-out wall: climbs with dimension (2D ~8k -> 3D ~32k-100k -> 5D beyond); cheap
+  to push (one more coordinate per node).
+- depth wall: ~50 BFS levels regardless of dimension; only extended-precision
+  construction (JEA MPFR, HS-DTE expansions) or protocol tricks (bi buys ~2x) push it.
+- scale-free graphs live safely below both walls (depth ~ log n); roads and random
+  trees (~sqrt(n) diameter) cross the depth wall by a few thousand nodes.
+
+**Status:** fix-list item "find the new ceiling" closed - there are two, now mapped.
+CAIDA next (depth ~7 expected: well inside both walls).
