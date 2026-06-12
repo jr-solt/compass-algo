@@ -1302,3 +1302,52 @@ resolve) and is powerless deeper.
 
 **Status:** fix-list item "find the new ceiling" closed - there are two, now mapped.
 CAIDA next (depth ~7 expected: well inside both walls).
+
+## Phase 6d: CAIDA - the real Internet, head-to-head with the literature
+
+**Setup** (`experiments/phase6d_caida.py` -> `results/phase6d_caida.csv`).
+as-caida20071105 from SNAP (fetch: `curl -L -o $TEMP/as-caida.tar.gz
+https://snap.stanford.edu/data/as-caida.tar.gz` then extract the 20071105 txt into
+`data/`): 26,475 ASes, 53,381 undirected links, hop metric, largest CC - the exact
+snapshot in Blasius et al.'s Table 1 (their adaptive 2D embedding: guaranteed 100% /
+stretch 1.074 with 300-digit MPFR construction; 100% / 1.098 rounded to doubles).
+Measured geometry: depth 9 (inside the depth wall), max fan-out 2,181 (the real
+Internet is far hub-ier than BA - past 3D's ~600 crowding onset, so the Phase 6c
+ladder predicts 5D is needed). `_sphere_points` gained a cheap path for dim>=4,
+k>=256: random codes already clear the separation floor by an order of magnitude in
+roomy high-dimensional spheres, so no O(k^2) repulsion at fan-out 2,181.
+
+**Results (300 seed-42 queries):**
+
+| algorithm | success | explored | stretch |
+|---|---|---|---|
+| dijkstra | 100% | 12,735 | 1.00 |
+| greedy/s2d | 19.7% | 8 | 2.10 |
+| greedy/s3d | 53.7% | 7 | 1.56 |
+| **greedy/s5d** | **98.3%** | **5** | **1.14** |
+| bi/s3d | 81.0% | 10 | 1.47 |
+| **bi/s5d** | **100%** | **6** | **1.07** |
+| greedy/s3d-bcbfs | 44.7% | 8 | 1.74 |
+
+Fresh-query confirmation (2,000 seed-43): greedy/s5d 99.30%, **bi/s5d 2,000/2,000 =
+100.00%**.
+
+**Findings.**
+
+1. **The dimension ladder holds on the real Internet**: 2D 19.7% -> 3D 53.7% -> 5D
+   98.3% greedy, exactly tracking fan-out 2,181 vs the measured crowding onsets.
+2. **bi/s5d matches the literature's guaranteed-delivery result - 100% / 1.07 vs
+   their 100% / 1.074 - with float64 end-to-end.** Cost comparison: their nodes carry
+   2 coordinates at 300 decimal digits (~2,000 bits) plus a delivery guarantee; ours
+   carry 5 doubles (320 bits), no guarantee, same measured outcome, exploring 6 nodes
+   vs dijkstra's 12,735. greedy/s5d alone (98.3%/1.14) also clears the BPK 2010 bar
+   (~97%/1.1) with purely constructed coordinates.
+3. **bcbfs hurt on CAIDA** (44.7% vs plain s3d 53.7%): betweenness tie-breaking
+   concentrates children onto the giant hubs, growing the worst fan-out - the coupled
+   budget again, this time spent on fan-out concentration instead of depth. The
+   spanning-tree levers keep showing the same face: under fixed precision, whatever
+   the tree optimizes, separation pays for it.
+
+**Status:** real-world validation complete. Remaining from the fix list: directed
+delivery (Athens, reciprocal-subgraph tree), robustness protocol (5/10/15%
+deletions), notebook 07 for Phases 6a-6d.

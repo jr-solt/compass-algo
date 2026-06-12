@@ -198,6 +198,17 @@ def _sphere_points(k: int, dim: int, seed: int) -> np.ndarray:
         if _min_angle(x) >= floor:
             return x
 
+    if dim >= 4 and k >= 256:
+        # high-dimensional spheres are roomy: at this size a random code
+        # already clears the circle floor by an order of magnitude, and
+        # O(k^2)-per-iteration repulsion on multi-thousand fan-outs is
+        # all cost for no needed gain
+        rng = np.random.default_rng(seed + 7919 * k)
+        x = rng.standard_normal((k, dim))
+        x /= np.linalg.norm(x, axis=1, keepdims=True)
+        if _min_angle(x) >= floor:
+            return x
+
     best: np.ndarray | None = None
     best_angle = -1.0
     for attempt, iters in enumerate((100, 300, 1000)):

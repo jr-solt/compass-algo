@@ -62,6 +62,9 @@ def test_sphere_codes_beat_equatorial_circle_floor():
     for k in (544, 600, 2000):
         pts = _sphere_points(k, 3, seed=42)
         assert _min_angle(pts) >= 0.9 * (2 * np.pi / k), f"k={k} dim=3"
+    # CAIDA-scale fan-outs in 5D must use the cheap random path and pass
+    pts = _sphere_points(3000, 5, seed=42)
+    assert _min_angle(pts) >= 0.9 * (2 * np.pi / 3000)
 
 
 def test_inside_ball_and_greedy_delivery_on_trees():
