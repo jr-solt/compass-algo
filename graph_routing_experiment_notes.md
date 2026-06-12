@@ -1113,3 +1113,52 @@ depth (HS-DTE's expansion arithmetic is the scaling answer; natural hybrid = the
 arithmetic under our evaluation); "5D adds nothing" is benchmark-specific (fan-out
 bound); repulsion has no provable separation bound (vs spherical codes); we do not
 measure distortion; static construction; CAIDA validation still open.
+
+## Close read: Blasius, Friedrich, Katzmann, Krohmer - "Hyperbolic Embeddings for Near-Optimal Greedy Routing" (ALENEX 2018 / JEA 2020)
+
+**Their method.** The "adaptive embedding": a Kleinberg/Sarkar-family spanning-tree
+construction in the 2D hyperbolic plane where each node sits at the center of an ideal
+deg(v)-gon (polygon size adapts to local degree instead of Kleinberg's global max
+degree), with a gap rule so every edge's perpendicular bisector separates the two
+subtrees. Theorem 3.1 gives a complete characterization: a tree embedding is greedy-
+routable iff every edge's perpendicular bisector separates the tree - a cleaner theory
+frame than monotonicity-counting for our open item on why shortcuts preserve delivery.
+Delivery on the tree (hence the graph) is guaranteed by construction.
+
+**Their results.** Internet graph (13,204 nodes): 100% success, stretch 1.063;
+as-caida (26,475): 100%, 1.074 (MPFR) / 100%, 1.098 after rounding coordinates to
+doubles. Across ~30 real + generated networks, most reach 100% even with double-
+rounded coordinates. Their degrees-of-freedom study: spanning tree choice dominates
+stretch (random 37.5% -> BFS 18.2% -> max-betweenness-centrality tree 14.0% average);
+child order is irrelevant for stretch; root choice (minimize max radius, our double-
+sweep equivalent) matters for precision. Their Fig. 6 is our precision budget measured
+from the other side: with double coordinates, success collapses once max radius
+exceeds ~50 (native polar representation; one embedding at radius 362 failed even at
+300 decimal digits). Robustness: their tree embeddings degrade faster than BPK's
+under failures (5% node deletion -> 91.4% on the Internet graph) because every
+deleted node cuts the spanning tree.
+
+**What this changes for us.**
+
+1. **Novelty claim revised (recorded in notebook 06):** 100% greedy delivery on real
+   scale-free networks with double-representable coordinates is theirs, not ours -
+   guaranteed by construction, demonstrated at 26k nodes in 2018. What remains ours:
+   float64 end-to-end *including construction* (they require 300-digit MPFR to build
+   and call this "rather unsatisfying"; HS-DTE's expansions are the other answer);
+   dimension as the precision lever (their whole study is 2D - tree choice and root
+   choice attack the same wall we cleared by adding an angular dimension); the
+   distortion-vs-delivery anti-correlation (5g) and bidirectional front-meeting (5)
+   are untouched by their work.
+2. **Our stretch has known headroom: we use plain BFS trees.** Their best lever was
+   the betweenness-centrality maximum spanning tree (14.0% vs BFS 18.2% average
+   stretch). Plugging a BC-tree into sarkar_nd_coords is a drop-in experiment and the
+   new top item on the fix list. Their "child order irrelevant for stretch" finding
+   also predicts our spherical separation matters for success, not stretch -
+   consistent with what we observed (5h success up, stretch still ~1.25).
+3. **CAIDA now has a direct reference point:** as-caida, 26,475 nodes, 100%/1.07 (2D,
+   MPFR construction). Our planned run should report the same graph with float64
+   construction and 3D coordinates.
+4. **Robustness protocol worth adopting:** 5/10/15% node and edge deletions; tree
+   embeddings' fragility (every failure cuts the tree) applies verbatim to ours -
+   likely our weakest unmeasured axis, and where bidirectional may genuinely help
+   (alternate trees on the reverse walk would be the interesting variant).
