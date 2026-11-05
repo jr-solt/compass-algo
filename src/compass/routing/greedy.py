@@ -120,3 +120,36 @@ def greedy(
         current = best
 
     return RouteResult(path=path, cost=cost, nodes_explored=len(path), success=True)
+
+
+def greedy_strict(adj: dict, coords: dict, source, target, dist) -> RouteResult:
+    """Textbook memoryless greedy: forward only to a strictly closer neighbor.
+
+    ``dist(a, b)`` is any quantity monotone in the distance between
+    positions ``a`` and ``b`` (e.g. cosh of the hyperbolic distance). Each
+    step moves to the neighbor closest to the target, but only if it is
+    strictly closer than the current node; otherwise the packet is stuck
+    and the route fails. No visited set, no state beyond the target's
+    coordinates - the rule greedy-embedding theorems (Kleinberg 2007,
+    Blasius et al. Thm 3.1) guarantee, and stricter than :func:`greedy`,
+    whose visited set tolerates non-monotone steps.
+    """
+    if source == target:
+        return RouteResult(path=[source], cost=0.0, nodes_explored=1, success=True)
+    t_pos = coords[target]
+    path = [source]
+    cost = 0.0
+    current = source
+    d_cur = dist(coords[current], t_pos)
+    while current != target:
+        best, d_best = None, None
+        for v in adj[current]:
+            d = dist(coords[v], t_pos)
+            if d_best is None or d < d_best:
+                best, d_best = v, d
+        if best is None or not d_best < d_cur:
+            return RouteResult(path=path, cost=cost, nodes_explored=len(path), success=False)
+        cost += adj[current][best]
+        path.append(best)
+        current, d_cur = best, d_best
+    return RouteResult(path=path, cost=cost, nodes_explored=len(path), success=True)

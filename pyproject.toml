@@ -12,6 +12,7 @@ dependencies = [
     "matplotlib>=3.9",
     "osmnx>=2.0",
     "pyvis>=0.3.2",
+    "mpmath>=1.4.1",
 ]
 
 [dependency-groups]

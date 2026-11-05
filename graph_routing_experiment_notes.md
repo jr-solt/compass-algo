@@ -1557,3 +1557,142 @@ the negative-results map. Obligation: any writeup must cite Sala Prop 3.1 as the
 theoretical anticipation of the dimension lever and frame our contribution as its
 routing-side confirmation and quantification. Extracted text:
 results/sala2018_fulltext.txt (gitignored).
+
+## Phase 6g: Blasius's 2D adaptive embedding built in a float64 Poincare disk - 82%
+
+Script: experiments/phase6g_blasius_float64.py; results/phase6g_blasius_float64.csv.
+Their exact construction (equal-angle ideal polygons, tau = 2*max(ell(parent),
+ell(child)), BFS tree from the double-sweep centre), built with float64 complex Mobius
+arithmetic in the Poincare disk with the project's rim clamp (|z| <= 1 - 1e-12).
+as-caida, same 300 queries as 6d/6e: greedy 82.0% / stretch 1.17, bi 91.3% / 1.11
+(fixed-tau 2D: 19.7 / 40.0%). Read at the time as "their method needs MPFR; dimension
+is what lets us drop it." **Superseded by 6h: the failure is the disk representation,
+not float64.**
+
+## Phase 6h: positive control for 6g - and the novelty claim falls (2026-11-05)
+
+Script: experiments/phase6h_blasius_control.py; construction in
+src/compass/embedding/blasius.py (tests/test_blasius.py); new router
+`greedy_strict` (textbook memoryless: strictly closer neighbor or fail).
+Results: results/phase6h_blasius_control.csv, results/phase6h_blasius_displacement.csv.
+
+**Representation probe.** The exact (1000-bit) adaptive embedding of as-caida
+reaches hyperbolic radius **54.0**. A float64 Poincare-disk point cannot exceed
+2*atanh(1 - 2^-53) ~ 37.4; 6,844 nodes lie beyond that and 23,956/26,475 beyond 6g's
+clamp (~28.3). Blasius store native polar (r, theta) doubles, which hold r = 54
+exactly. So 6g measured the disk, not their method.
+
+**Constructions.** (a) Mobius-disk build in mpmath at P bits -> polar -> rounded to
+doubles (P = 1000 ~ their 300-digit MPFR protocol); (b) **native polar build in plain
+float64** with cancellation-free placement formulas (cosh r_c = cosh(r_u - tau) +
+2 sinh r_u sinh tau cos^2(psi/2); dtheta and the back-angle via atan2 forms - see
+module docstring) and stable ideal-polygon radius ell(m) = -ln tan(pi/2m). Test: polar
+and disk builds agree to 1e-60 at 300 bits. Navigation for polar coords: float64
+cosh d = cosh(r1 - r2) + 2 sinh r1 sinh r2 sin^2(dtheta/2), compared directly.
+
+**Results (as-caida, 300 queries seed 42; strict / greedy / bi success, stretch):**
+
+| embedding | strict | greedy | bi | stretch (greedy) |
+|---|---|---|---|---|
+| exact-hp (1000-bit build AND routing) | 100% | 100% | - | 1.087 |
+| disk 1000 bits -> f64 polar (their protocol) | 100% | 100% | 100% | 1.087 |
+| disk 80-256 bits -> f64 | 100% | 100% | 100% | 1.087 |
+| disk 64 bits -> f64 | 99.7% | 99.7% | 100% | 1.087 |
+| disk 53 bits -> f64 (9,719 clamped) | 94.7% | 99.0% | 100% | 1.092 |
+| **polar float64, no extended precision anywhere** | **100%** | **100%** | **100%** | **1.087** |
+| 6g float64 Poincare disk | 61.7% | 82.0% | 91.3% | 1.170 |
+| ours: s3d-ada (float64 Poincare ball) | 100% | 100% | 100% | 1.092 |
+
+Fresh confirmation (2,000 queries, seed 43): disk1000->f64 and polar-f64 both
+**2,000/2,000 strict**, stretch 1.110 (bi 1.066). McNemar: polar-f64 beats 6g's disk
+115/0 strict (p=5e-35); polar-f64 vs s3d-ada and vs their protocol: zero discordant
+pairs.
+
+**Positive control passed.** Exact build + exact routing = 100% strict, as their Thm
+3.1 guarantees; double-rounded stretch 1.087 (300 q) / 1.110 (2,000 q) brackets their
+published 1.098. The re-implementation is faithful.
+
+**What this kills.** The surviving-novelty item "float64 end-to-end *including
+construction*" (Blasius close read; 6d/6e framing; literature-sweep verdict) is
+**false as a differentiator**: their 2D method needs no MPFR if built in polar
+coordinates with stable formulas - same 100%, same stretch, 128 bits/node vs our 192.
+Even the Mobius-disk route needs only ~80 bits, not 300 digits. The 2D->3D->5D
+"dimension ladder" (6c/6d) was, at least in part, compensating for the Poincare-ball
+float64 radius cap (~37), not a fundamental float64 limit: dimension buys angular room
+inside a capped ball, while polar removes the cap. Positioning implication: the
+precision problem Blasius call "rather unsatisfying" has a representation fix
+(this phase), alongside Eppstein-Goodrich's (custom bits) - not a dimension fix.
+Check before any claim: numerical-stability work in hyperbolic ML (e.g. Mishne et al.
+2023 on Poincare vs Lorentz float64 limits; Yu & De Sa 2019 tiling models) likely
+already documents the ~38 radius cap.
+
+**Side observation.** Rounding to doubles displaces nodes by up to ~22 hyperbolic
+units (p99 3.7; 7,433 nodes > 1e-3) - theta resolution ~1e-16 cannot separate
+siblings at r ~ 50 - yet strict greedy stays at 100%. Large coordinate error is
+compatible with perfect delivery; worth understanding (likely leaves of the fan-out-
+2,181 hub, where only the destination's own coordinate matters).
+
+**Open, now first in line:** does float64 polar also move the *depth* wall (~50 BFS
+levels in the Poincare ball, 6c)? Run polar-f64 on tree4k (depth 115) and on Athens
+(depth 76, undirected control from 6f). If the depth wall is also a ball artifact,
+6c's two-wall map must be restated as a Poincare-ball property.
+
+## Phase 6i: float64 polar and the depth wall - moved, not broken; the wall is a *radius* (2026-11-05)
+
+Script: experiments/phase6i_polar_depth.py (results/phase6i_polar_depth.csv);
+diagnostic experiments/diag_phase6i_descent.py. 6c's random trees (seed 42) + Athens
+(undirected control and directed), 300 queries each, Blasius adaptive embedding.
+
+| graph (BFS depth, max r) | exact-hp strict | polar-f64 strict / greedy / bi | s3d ball strict / greedy / bi |
+|---|---|---|---|
+| tree1k (50, 60) | 100% | 91.7 / 91.7 / 99.7 | 40.7 / 50.7 / 62.0 |
+| tree4k (115, 142) | 100% | 31.3 / 32.0 / 85.3 | 9.0 / 9.3 / 9.3 |
+| tree16k (178, 212) | 100% | 9.3 / 9.3 / 64.7 | 1.7 / 1.7 / 1.7 |
+| tree64k (453, 539) | 100% | 2.0 / 2.7 / 33.3 | 0 / 0 / 0.3 |
+| Athens undirected (86, 97) | 100% | 51.0 / 57.0 / 97.0 | 2.0 / 7.7 / 14.3 |
+| Athens directed | **1.7%** | 0 / 3.0 / 11.3 | 0.7 / 2.3 / 6.0 |
+
+hp->f64 (their protocol) = polar-f64 within noise everywhere (largest split 3/6, p=0.5):
+construction precision is irrelevant; the coordinate representation is the wall.
+polar-f64 beats the ball on every undirected graph and protocol (e.g. Athens-und
+strict 151/4 p=1e-39, bi 251/3 p=2e-70; tree4k bi 230/2 p=8e-66).
+
+**Prediction scorecard.** Recorded: "polar does not break the depth wall; the ball's
+radius cap reappears as angular resolution; wall at similar or lower depth."
+Mechanism RIGHT, location WRONG. A wall remains (strict 92 -> 31 -> 9 -> 2% with depth)
+but it sits much deeper than the ball's, and bidirectional rescues most of it.
+
+**Mechanism (diagnostic).** Classifying stuck nodes against the tree path
+s -> LCA -> t: 0 failures on the true descent leg; 181/206 (tree4k) and 143/147
+(Athens-und) are *off-path* - the walker descended into the wrong subtree. The wrong
+turn (deepest common ancestor of stuck node and target) sits at radius p10/median
+36.6-38.4 / 41.6 on both graphs; LCAs are at the root (median depth 0-1). So the wall
+is a **radius, r* ~ 53 ln 2 ~ 37**, in BOTH representations: the ball cannot store
+points past it (everything collapses), while polar stores them but cannot resolve
+sibling directions past it (theta separation ~e^-r < 2^-53), so only routes that must
+choose between children of a fork beyond r* fail. Depth wall = r* / (edge length per
+level) - which is why it looked "dimension-independent" in 6c and why polar fails
+gracefully instead of collapsing. Consistent with Blasius Fig 6 (doubles fail once max
+radius exceeds ~50) and Sala's precision bound; we now locate it per-fork.
+
+**Why bidirectional rescues it.** The wrong-turn fork is by construction an ancestor
+of the target, and the forward walker has passed through it. The backward walker
+starts at t and *ascends* - ascent never needs fine angles - so it reaches the fork
+and meets the forward trace. bi fails only when ascent itself is unreliable or both
+walkers wrong-turn: Athens-und 51 -> 97%, tree4k 31 -> 85%, tree16k 9 -> 65%.
+
+**Correction to 6f (Athens directed).** With exact precision the directed Athens
+embedding delivers 1.7% strict vs 100% undirected: directedness alone kills the tree
+guarantee (tree edges not traversable both ways). 6f's "depth wall is the binding
+cause, directedness a further 2-3x" was an artifact of measuring in the ball, where
+both causes were saturated; the exact control shows directedness is binding on its
+own, and the depth wall is a separate cause visible only once direction is removed.
+
+**Implications for the writeup question.** (1) The 3D/dimension lever is a property of
+the Poincare ball; in polar, 2D already clears CAIDA. (2) The obvious engineering fix
+is more bits per angle (double-double theta should push r* to ~74) - i.e. Sala's
+bits-vs-radius tradeoff and Eppstein-Goodrich's representation answer, not a new
+idea. (3) What looks new: the per-fork localization of the wall (r* ~ 37 in both
+representations, exact-precision controls), and bidirectional greedy as a protocol-
+level rescue with a clean mechanism (ascent is precision-robust). Caveat: bi is not
+memoryless - meeting detection needs per-node traces or equivalent state.
