@@ -1730,7 +1730,10 @@ Points displaced delta in {0.05 .. 4} from a random device, and arbitrary points
 (uniform direction, radius up to max+2): greedy landed on the **globally nearest
 device in 14,000/14,000 trials** on both substrates (excess distance exactly 0).
 Empirical only - no proof yet, and the greedy-embedding theorems cover node targets,
-not points.
+not points. *[7b correction: this end-to-end test is weak - a jittered, provably
+non-Delaunay control also scores 2,000/2,000, because uniform-radius points mostly
+land in large far-out leaf cells. The property is known (Sarkar 2011) and was
+re-verified properly in 7b.]*
 
 **Hotspot attribution.** All-pairs unicast load max/mean, greedy vs shortest-path
 (betweenness): mesh 26.7 vs 7.6, hk 144.7 vs 92.2. On the mesh the hotspot is the
@@ -1742,7 +1745,9 @@ greedy makes it ~1.6x worse.
    table-based multicast, and multicast for free (64-81% fewer transmissions).
 2. Point addressing turns the address space into a continuous parameter: neurons own
    Voronoi cells, and a synapse can be moved (learned) anywhere with zero state change
-   outside the presynaptic device. This is the part with no obvious precedent.
+   outside the presynaptic device. *[Prior-art check, below: the geometry is known -
+   Sarkar 2011 / Kleinberg 2007. What has no precedent found is the use: learned
+   point-addresses as synapses on a physical greedy-routed substrate.]*
 3. Cost: the spanning-tree root concentrates traffic (mesh 3.5x worse than shortest
    paths). Candidate fixes: several embeddings with different roots (choose per
    synapse), bidirectional (not memoryless), or rooting at the best-connected device.
@@ -1751,4 +1756,81 @@ greedy makes it ~1.6x worse.
 **Open, first in line:** (a) prove or break "greedy to a point reaches the nearest
 node" for Sarkar/Blasius embeddings (try deeper trees, Athens, 2D polar-f64,
 precision near the wall); (b) learning by moving target points; (c) multi-root load
-balancing.
+balancing. *[(a) resolved by prior art + 7b.]*
+
+### Prior art for point addressing (literature check, 2026-12-11)
+
+- **Equivalence.** Greedy to *any point* reaches the nearest node iff the graph
+  contains the Delaunay graph of the embedded nodes (triangle inequality at the exit
+  point of the Voronoi cell; the converse by a point just across a missing Voronoi
+  facet). Euclidean version published: arXiv 0903.5208 (Delaunay containment is
+  necessary and sufficient for greedy routing).
+- **Sarkar, "Low Distortion Delaunay Embedding of Trees in Hyperbolic Plane", GD 2011**:
+  any tree can be embedded in H^2 so its Delaunay graph *is* the tree; notes this
+  implies guaranteed greedy routing and MST realization.
+- **De Sa, Gu, Re, Sala, ICML 2018** (already cited in the Sala positioning): Sarkar's
+  construction is Delaunay - Voronoi cells touch only for tree neighbours; extended
+  to H^n.
+- **Kleinberg 2007** (Geographic Routing Using Hyperbolic Space): DHT by hashing keys to
+  points and greedy-routing to them; Theorem 3: a unique stopping node for all points
+  outside a measure-zero set.
+- Nothing found using *learned / moving* point-addresses as synapses over a physical
+  greedy-routed network. Nearest: Spatial SNNs (Landsmeer et al. 2025, learned
+  Euclidean positions -> delays, no routing substrate), Resonant Sparse Geometry
+  Networks (arXiv 2601.18064, learned hyperbolic node positions, no substrate),
+  Serpen 2025 (WSN motes as ANN hardware, conventional addressing).
+
+## Phase 7b: is s3d-ada Delaunay? - yes, up to the float64 radius clamp (2026-12-11)
+
+Script: experiments/phase7b_delaunay_check.py (results/phase7b_delaunay_check.csv).
+Question: Sarkar's theorem covers fixed-length 2D (and De Sa's H^n) constructions;
+does our adaptive-length 3D variant keep the property?
+
+**Test.** Delaunay(tree) <=> every node's *tree-local cell* L(v) (closer to v than to
+its tree neighbours) equals its Voronoi cell. Sample points in L(v) and check v is
+globally nearest. Samplers per node: radial (log-uniform distance 0.01-30, uniform
+direction) and bisector (points on each tree edge's perpendicular bisector, slid
+sideways 0.01-30 - the boundaries where a non-tree cell would have to touch). Plus
+tree-edges-only greedy to 2,000 random points. Controls: s3d-fix, and s3d-ada with
+every node jittered 0.3 (must fail, or the test is vacuous).
+
+**Measurement bug caught first.** The expanded |y|^2 - 2y.x + |x|^2 form cancels
+near the rim (d2 ~ 1 - |x|^2 ~ 1e-12): first run showed spurious s3d-ada violations
+(mesh1k 100 nodes, hk32k 30) with relative gap exactly 1.0 (distance computed as 0).
+Direct differences remove all of them. Same lesson as 6g/6h: at the rim, the formula
+is part of the experiment.
+
+| graph (max r) | embedding | in-cell points tested | violations | nodes w/ violation | tree-greedy to points |
+|---|---|---|---|---|---|
+| mesh1k (27.1) | **s3d-ada** | 392k | **0** | 0 | 2000/2000 |
+| mesh1k (24.8) | s3d-fix | 402k | 9,089 | 337 | 1639/2000 |
+| mesh1k | jitter 0.3 | 386k | 7,935 | 531 | 2000/2000 |
+| hk1k (12.2) | **s3d-ada** | 417k | **0** | 0 | 2000/2000 |
+| hk1k (26.4) | s3d-fix | 441k | 0 | 0 | 2000/2000 |
+| hk1k | jitter 0.3 | 429k | 4,896 | 305 | 2000/2000 |
+| hk32k (22.6) | **s3d-ada** | 168k (2,000 nodes) | **0** | 0 | 2000/2000 |
+| hk32k (26.3) | s3d-fix | 177k | 3,366 | 250 | 687/2000 |
+| tree4k (28.3 = clamp) | s3d-ada | 1.12M | 420,952 | 3,385 | 277/2000 |
+| tree4k (16.1) | s3d-fix | 1.19M | 405,444 | 3,844 | 25/2000 |
+
+**Findings.**
+1. **s3d-ada is Delaunay on every graph that fits the float64 ball**: 0 violations in
+   ~980k in-cell points (mesh1k, hk1k, hk32k), boundaries included. Adaptive edge
+   lengths preserve Sarkar's property in 3D - expected (edges are at least as long as
+   separation needs) but now checked, with a control that proves the test can fail.
+2. **tree4k breaks it at the radius clamp**: every s3d-ada violation has its node at
+   r 24.1-28.3 (median 28.3 = the 1 - 1e-12 clamp), intruders typically ~26 tree
+   levels away. Not geometry - the depth wall (6c/6i): depth 115 needs more radius
+   than the ball can store. Polar or extended precision is the known fix.
+3. **s3d-fix fails geometrically**, from r ~ 0 on tree4k (tau = 30/depth = 0.26, too
+   short to separate anything) and at starved hubs on mesh1k/hk32k. Exactly Sarkar's
+   condition: the property needs edges long enough for each fan-out. hk1k s3d-fix
+   passes because its shallow depth affords long fixed edges.
+4. **7a's 14k/14k evidence was weak**: the jittered control fails the cell test at 305-531
+   nodes yet still scores 2,000/2,000 on random-point greedy. Random points almost
+   never land near the faulty boundaries. Cell-boundary sampling is the real test.
+
+**Consequence for the neural overlay.** Point addressing is a *guarantee* on s3d-ada
+within the radius budget (~28 in the ball), not an empirical regularity: any synapse
+target point is delivered to the device whose Voronoi cell contains it. Deep device
+networks (BFS depth >> ~50) need the polar representation (6i) before this holds.
