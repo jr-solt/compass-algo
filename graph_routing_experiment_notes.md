@@ -1696,3 +1696,59 @@ idea. (3) What looks new: the per-fork localization of the wall (r* ~ 37 in both
 representations, exact-precision controls), and bidirectional greedy as a protocol-
 level rescue with a clean mechanism (ascent is precision-robust). Caveat: bi is not
 memoryless - meeting detection needs per-node traces or equivalent state.
+
+## Phase 7a: a neural network whose synapses are greedy routes - routing stats (2026-12-11)
+
+Script: experiments/phase7a_neural_overlay.py (results/phase7a_neural_overlay.csv,
+results/phase7a_point_addressing.csv). **Idea (user):** a network of devices that *is*
+a neural network - no routing tables; each device knows only its neighbours'
+coordinates; a synapse is stored presynaptically as (target address, weight) and a
+spike reaches it by memoryless strict greedy. Rewiring = changing one stored address.
+
+**Setup.** 1,000 devices x 10 neurons = 10k neurons, fan-out 100 = 1M synapses.
+s3d-ada embedding (6e config, float64 ball). Substrates: `mesh` = 2D random geometric
+graph (deg 9.4, diameter 33, max radius 27.1); `hk` = Holme-Kim hk1k (deg 4.0, max 114,
+diameter 8, max radius 12.2). Wiring: `random` (uniform targets) or `local` (target
+device p ~ exp(-hops/1.5)). Vectorized router (strict greedy is deterministic in
+(device, target), so all-sources-to-one-target is exact); asserted equal to
+`greedy_strict` on 200 pairs per substrate. Multicast = table-free geometric split:
+the packet carries its target list and splits where next hops diverge.
+
+| | mesh/random | mesh/local | hk/random | hk/local |
+|---|---|---|---|---|
+| delivery (1M synapses; all device pairs) | 100% | 100% | 100% | 100% |
+| stretch (device pairs) | 1.32 | 1.32 | 1.11 | 1.11 |
+| hops mean / p99 | 16.2 / 30 | 4.1 / 21 | 4.6 / 7 | 4.0 / 7 |
+| tx per spike unicast -> multicast | 1,618 -> 310 | 409 -> 107 | 455 -> 167 | 401 -> 145 |
+| hottest device load / mean (multicast) | 10.8 (root) | 9.0 | 190 (hub, root) | 220 |
+| top-1% devices' share of traffic | 8% | 7% | 49% | 54% |
+| table entries/device a SpiNNaker-style design needs | 2,295 | 677 | 771 | 607 |
+| geometric state/device (floats) | 28 | 28 | 12 | 12 |
+
+**Point addressing.** Synapse target = a *point*, receiver = whoever greedy stops at.
+Points displaced delta in {0.05 .. 4} from a random device, and arbitrary points
+(uniform direction, radius up to max+2): greedy landed on the **globally nearest
+device in 14,000/14,000 trials** on both substrates (excess distance exactly 0).
+Empirical only - no proof yet, and the greedy-embedding theorems cover node targets,
+not points.
+
+**Hotspot attribution.** All-pairs unicast load max/mean, greedy vs shortest-path
+(betweenness): mesh 26.7 vs 7.6, hk 144.7 vs 92.2. On the mesh the hotspot is the
+embedding's (tree root at radius 0); on hk the hub is a bottleneck under any routing,
+greedy makes it ~1.6x worse.
+
+**Findings.**
+1. The substrate works: 100% delivery, routing state ~30x-100x smaller than
+   table-based multicast, and multicast for free (64-81% fewer transmissions).
+2. Point addressing turns the address space into a continuous parameter: neurons own
+   Voronoi cells, and a synapse can be moved (learned) anywhere with zero state change
+   outside the presynaptic device. This is the part with no obvious precedent.
+3. Cost: the spanning-tree root concentrates traffic (mesh 3.5x worse than shortest
+   paths). Candidate fixes: several embeddings with different roots (choose per
+   synapse), bidirectional (not memoryless), or rooting at the best-connected device.
+4. Latency on meshes is the practical limit (16 hops random wiring; local wiring 4).
+
+**Open, first in line:** (a) prove or break "greedy to a point reaches the nearest
+node" for Sarkar/Blasius embeddings (try deeper trees, Athens, 2D polar-f64,
+precision near the wall); (b) learning by moving target points; (c) multi-root load
+balancing.
