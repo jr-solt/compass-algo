@@ -141,8 +141,9 @@ def sample_bisector(emb: Emb, v: int, rng, k: int) -> np.ndarray:
     return clamp(np.concatenate(out))
 
 
-def tree_of(adj: dict):
-    root = _approx_center(adj)
+def tree_of(adj: dict, root=None):
+    if root is None:
+        root = _approx_center(adj)
     children, parent, order = _bfs_tree(adj, root)
     depth = {root: 0}
     for v in order[1:]:

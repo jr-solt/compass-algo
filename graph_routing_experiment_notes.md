@@ -1979,3 +1979,49 @@ forwarding load in every run - the 7a root hotspot, unchanged by learning.)
 **Design rule.** Presentation window (how long a pattern is held, in units of per-hop
 latency) must exceed ~2x the typical path length, or only short-range correlations
 are learnable. At ~1 ms/hop on a wireless mesh, 16-hop paths need >= ~32 ms windows.
+
+## Phase 7f: several embeddings rooted at different devices (2026-12-12)
+
+Script: experiments/phase7f_multi_embedding.py (results/phase7f_multi_embedding.csv).
+k s3d-ada embeddings of the same device graph, each the BFS tree from a different
+root (centre, then farthest-point among central devices; candidates whose embedding
+exceeds radius 27.5 rejected - a first run without that check took two roots at the
+28.3 clamp and showed 1 and 5 Delaunay violations). All 8 kept embeddings: 100%
+greedy delivery, 0 Delaunay violations (7b sampler, ~130k in-cell points each).
+A packet carries its embedding id; forwarding stays memoryless strict greedy.
+Per-synapse choice: `best` (fewest hops) or `random`.
+
+Uniform all-pairs traffic (hot/mean = hottest device's send load over mean;
+shortest-path routing reference: mesh1k 7.6, hk1k 92.2):
+
+| graph | k | policy | mean hops | stretch | hot/mean | multicast tx/spike (K=20) | state floats/device |
+|---|---|---|---|---|---|---|---|
+| mesh1k | 1 | - | 16.2 | 1.32 | 26.7 | 129 | 28 |
+| mesh1k | 2 | best | 14.8 | 1.19 | 16.2 | 135 | 57 |
+| mesh1k | 3 | best | 14.5 | 1.15 | 12.4 | 150 | 85 |
+| mesh1k | 4 | best | 14.4 | 1.14 | 11.8 | 159 | 113 |
+| mesh1k | 4 | random | 16.2 | 1.33 | 15.9 | 197 | 113 |
+| hk1k | 1 | - | 4.56 | 1.11 | 144.7 | 47 | 12 |
+| hk1k | 4 | best | 4.24 | 1.03 | 98.4 | 57 | 48 |
+| hk1k | 4 | random | 5.19 | 1.27 | 60.2 | 72 | 48 |
+
+Local traffic (7a wiring, p ~ exp(-hops/1.5)), mesh1k hot/mean: k=1 10.7 -> k=2 best
+5.4 -> k=4 best 5.5.
+
+**Findings.**
+1. **The mesh hotspot more than halves** with best-of-k: 26.7 -> 16.2 (k=2) -> 11.8
+   (k=4); still above shortest-path routing (7.6). Under local traffic it halves at
+   k=2 and then stops improving. Returns diminish fast after k = 2-3.
+2. **Paths shorten only modestly**: mean hops -11% (16.2 -> 14.4), stretch 1.32 -> 1.14,
+   p99 30 -> 27. Not enough to move 7e's latency rule much (window >= ~2x path).
+3. **Multicast pays for it**: splitting a spike's targets across embeddings breaks
+   shared prefixes, so transmissions per spike rise 129 -> 159 (+23%) at k=4 best
+   while unicast hop totals fall 323 -> 287. Random choice is worse on every axis
+   on the mesh.
+4. **Scale-free: the hub is the bottleneck, not the root.** best-of-4 only brings the
+   hub down to roughly the shortest-path level (98 vs 92). Random choice gets *below*
+   shortest paths (60) by routing around the hub at stretch 1.27 - a real trade, but
+   hub-bound graphs need explicit load-aware choice, not more trees.
+
+**Recommendation.** k = 2 best-of is the sweet spot on meshes: hotspot -40%,
+hops -9%, multicast +5%, state x2. Beyond that it's mostly cost.
