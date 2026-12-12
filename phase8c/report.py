@@ -169,7 +169,7 @@ def tab_sleep(sl: pd.DataFrame, slv: pd.DataFrame) -> str:
                      "sec": f"{x.seconds.mean():.0f}"})
     t1 = md(pd.DataFrame(rows))
     rows = []
-    for (g, sh, c, k), x in slv[slv.kind == "waypoint"].groupby(
+    for (g, _sh, c, k), x in slv[slv.kind == "waypoint"].groupby(
             ["graph", "shift", "condition", "level"], sort=False):
         h, r = x[x.set == "heldout"], x[x.set == "replay"]
         rows.append({"graph": g, "condition": c, "level": k,
@@ -182,6 +182,21 @@ def tab_sleep(sl: pd.DataFrame, slv: pd.DataFrame) -> str:
         columns={"flip": "stop-token flip % (all padded levels)"}))
     return (t1 + "\n\nPer level (waypoint levels; flip = owner of a_k in the true frame "
             "w_{k-1} changed):\n\n" + t2 + "\n\nStop-token levels:\n\n" + t3)
+
+
+def tab_margin(per_dev: pd.DataFrame) -> str:
+    """Do failing targets have small cells? Exact-address margin per level, pooled."""
+    x = per_dev.copy()
+    x["min margin of exact chain"] = pd.cut(x.margin_min, [0, 0.1, 0.25, 0.5, 1, 2, np.inf],
+                                            right=False).astype(str)
+    g = x.groupby(["graph", "min margin of exact chain"], sort=True).agg(
+        targets=("chain", "size"), chain_acc=("chain", "mean"),
+        level1_wrong=("wrong_l1", "mean"), base_acc=("base", "mean")).reset_index()
+    for c in ("chain_acc", "level1_wrong", "base_acc"):
+        g[c] = (100 * g[c]).round(1)
+    return md(g.rename(columns={"chain_acc": "chain acc %",
+                                "level1_wrong": "level-1 wrong %",
+                                "base_acc": "global-address acc %"}))
 
 
 def plot(per_dev: pd.DataFrame, s0: pd.DataFrame, path: Path, thr: float) -> None:
@@ -248,6 +263,8 @@ def main() -> None:
             tab_step0(s0),
             "\n## Contract and oracle chain routing (exact addresses)\n", tab_oracle(S, hops),
             "\n## Encoders: global address vs waypoint chain\n", tab_encoders(S),
+            "\n## Target cell margins vs accuracy (targets pooled over seeds)\n",
+            tab_margin(per_dev),
             "\n## Per-level error and propagation (waypoint chain, held-out test inputs)\n",
             tab_levels(lv, prop),
             "\n## Sleep with chained addresses\n", tab_sleep(sl, slv),

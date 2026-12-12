@@ -534,6 +534,21 @@ def run_graph(gname: str, cfg: dict, seed: int):
                         "depth": ev["depth"], "r": ev["r"]})
     per_dev = acc.groupby("t").agg(chain=("chain_ok", "mean"), base=("base_ok", "mean"),
                                    depth=("depth", "first"), r=("r", "first"))
+    # cell margin of each target's EXACT address per level, in the true frame w_{k-1}:
+    # d(nearest competitor) - d(owner); small margins need precise encoder outputs
+    ut = np.unique(tgt)
+    mg = np.full((len(ut), K), np.inf)
+    for k in range(K):
+        o, _, d1, d2 = local_owner2(POS, DEN, W[ut, k], A[ut, k], DA[ut, k])
+        assert (o == W[ut, k + 1]).all(), "exact address not owned by its waypoint"
+        mg[:, k] = d2 - d1
+    first_err = (ev["U"][:, 1:] != ev["Wt"][:, 1:])
+    lvl_err = pd.DataFrame(first_err, columns=[f"wrong_l{k + 1}" for k in range(K)])
+    lvl_err["t"] = ev["t"]
+    lvl_err = lvl_err.groupby("t").mean()
+    margins = pd.DataFrame({"t": ut, "margin_l1": mg[:, 0], "margin_min": mg.min(1),
+                            "chain_len": L[ut]}).set_index("t")
+    per_dev = per_dev.join(margins).join(lvl_err)
     thr = cfg["reach_threshold"]
     sh = per_dev.r <= cfg["shallow_radius"]
     res["encoders"] = {
