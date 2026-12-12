@@ -2100,3 +2100,51 @@ any-to-any rewiring with no routing state on an irregular network, and graceful
 degradation under device loss *for locally wired networks* without rebuilding
 anything. The regime is narrow and specific: sensor-style networks whose
 correlations are physically local.
+
+## Phase 7h: packet size - target coordinates in headers (2026-12-12)
+
+Script: experiments/phase7h_packet_size.py (results/phase7h_packet_size.csv).
+Table-free multicast carries every target's address; each branch carries only its
+own targets. Cost = bits x hops per spike: sum over transmissions of 32-bit header +
+(targets on that branch) x address bits, vs SpiNNaker-style AER (40 bits per
+transmission, fan-out in routing tables) *on the same tree*. A quantized address
+counts as correct only if greedy on the quantized point reaches the right device
+and the device picks the right local neuron (0.05 sub-cell). K = 20.
+
+Smallest lossless encoding and its cost:
+
+| graph (max r) | encoding | bits/target | bit-hops vs AER, random wiring | local wiring |
+|---|---|---|---|---|
+| mesh1k (27.1) | float64 (baseline) | 192 | x12.9 | x9.6 |
+| mesh1k | float32 | 96 | **fails** (61% correct) | fails |
+| mesh1k | fixed-point 44 bits/axis | 132 | 99.96% correct | 99.97% |
+| mesh1k | **fixed-point 48 bits/axis** | **144** | **x9.8** | **x7.4** |
+| hk1k (12.2) | **float32 / fixed-32** | **96** | **x5.4** | **x5.5** |
+| mesh1k | tree-path label (hypothetical) | ~30 | x2.7 | x2.2 |
+| hk1k | tree-path label (hypothetical) | ~22 | x1.9 | x1.9 |
+
+**Findings.**
+1. **Bits per coordinate scale with depth.** Fixed-point with b bits per axis starts
+   failing at targets of radius ~0.55b-0.6b (b = 24: from r 10.4; 32: 16.4; 40: 23.3;
+   44: 26.0), as expected: a Poincare coordinate at radius r needs ~r/ln 2 bits to
+   resolve 1 - |x| ~ e^-r, plus a few for the sub-cell offset. float32 fails on the
+   mesh (from r 12.2) and is fine on shallow hk1k.
+2. **Coordinate headers cost ~5-10x AER's bit-hops** (lossless: x7.4-9.8 on the mesh,
+   x5.4 on hk1k). Not fatal, but on radio links where energy per bit dominates it is a
+   heavy price for having no routing tables. It is also generous to us: a table-based
+   system would use shortest-path trees (7a stretch 1.32), not our greedy tree.
+3. **Frame size matters too.** The packet leaving the source carries all K targets:
+   20 x 144 + 32 bits = 364 bytes on the mesh, which overflows an IEEE 802.15.4
+   frame (127 bytes) and needs fragmentation; 20 x 30-bit path labels would be ~79
+   bytes.
+4. **The fix is an address format, not a different design.** Coordinates are a
+   wasteful encoding of a tree position; a tree-path label carries ~30 bits (mesh) /
+   ~22 (hk) and would cut the overhead to ~2-3x AER. It is *not implemented*: routers
+   would have to rebuild coordinates from the label, which needs an embedding whose
+   per-node sphere codes are locally reproducible (e.g. hash-seeded by node id) -
+   today's draw from one sequential RNG.
+
+**Verdict.** Packet size doesn't kill the idea, but at float coordinates it costs
+roughly an order of magnitude in bandwidth versus table-based AER. Worth pursuing
+only with compact path labels; that, plus the local-wiring regime (7e, 7g), is the
+viable design.
