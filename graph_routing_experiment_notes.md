@@ -2378,3 +2378,35 @@ replayed) old inputs flip 2.1–5.4%, against B's 1.3–2.1%.
 - **Success:** met by C+noise s=1 in 4/4 cells under the "CI not entirely below −3"
   reading. No anchor meets "mean within 3 points" in more than 2 of 4 cells.
 - **Numerics:** clean (448 sleep runs, float64, 0 NaN, 0 ties).
+
+### Phase 8c: coarse-to-fine addressing - waypoint chains (2026-12-12)
+
+Code, config and full write-up: `phase8c/` (`run.py`, `config.toml`, `report.py`,
+`RESULTS.md`). Setup: 8 seeds × 64 random targets from all depths, on hk1k and mesh1k.
+- **Step 0:** 7a's global greedy reaches 100% of devices from every start, using exact
+  float64 coordinates. So 8a's r ≤ 7 wall is the encoder's output precision, not
+  routing. Perturbing the encoder's output space by a relative error eps shows the
+  need: about 1e-4 for r 7–10, and 1e-8 for r 14–18.
+- **Contract:** a chain of waypoints along s3d-ada's BFS tree, each within distance
+  6 of the previous one, with the address expressed in the previous waypoint's frame.
+  K = 3 (hk) and 6 (mesh). Short chains are padded with the origin, which works as
+  a stop token.
+- **Routing:** leg 1 (a shallow global point) uses 7a's greedy. Later legs carry the
+  target through per-edge Lorentz matrices (computed in mpmath, stored as float64).
+  - Oracle chains reach 100% of devices, with composition error ≤ 3e-11 over up to
+    36 hops.
+  - Stretch is 1.12 / 1.37, against 1.10 / 1.25 for global greedy.
+  - Carrying leg 1 through local frames too failed: hk reach 96%, because long hub
+    edges amplify rounding by ~e^(l+d).
+- **Encoder results:**
+  - Reachable targets: hk 57% → 100%; mesh 14% → 96% (100% with 3× training).
+  - Deep vs shallow accuracy: hk −0.1, mesh +4.5 points.
+  - The mesh misses are about 2 whole leaves per seed whose level-1 address went
+    unlearned (undertraining). A wrong level is never recovered: 0 of about 2,000
+    such inputs were still delivered.
+- **Sleep:** 8b's C+noise, applied per level in the waypoint frames.
+  - End-to-end held-out flips: 24% → 0.7% (hk) and 58% → 2.2–2.6% (mesh).
+  - Per-level flips: < 1% at every level on hk. On mesh, < 1% at levels 2–6 but
+    1.3–1.6% at level 1.
+  - Shallow-heavy level weights are best; deep-heavy weights are clearly worse
+    (mesh level 1: 4.1%).

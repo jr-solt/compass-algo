@@ -1,0 +1,77 @@
+{
+ "seed": 1,
+ "graphs": [
+  {
+   "graph": "mesh",
+   "seed": 1,
+   "max_radius": 27.110978754315585,
+   "tree_depth": 18,
+   "root": 549,
+   "step0": {
+    "exact_reached_all": 1.0,
+    "exact_hops_mean": 16.1375,
+    "stop_ties": 0,
+    "exact_ties": 0,
+    "choice_ties": 38
+   },
+   "contract": {
+    "K": 6,
+    "chain_len_hist": [
+     1,
+     63,
+     224,
+     325,
+     283,
+     97,
+     7
+    ],
+    "edges_over_R": 0,
+    "addr_radius_max": 5.984284014543707,
+    "frames_seconds": 1.2566527950002637
+   },
+   "oracle": {
+    "reached": 1.0,
+    "levels_hit": 1.0,
+    "global_greedy_reached": 1.0,
+    "hops_chain_mean": 17.5842,
+    "hops_global_mean": 16.0844,
+    "stretch_chain_vs_sp": 1.3679453142639146,
+    "stretch_global_vs_sp": 1.252259757246405,
+    "comp_err_max": 2.7458417834874124e-11,
+    "comp_err_p99": 7.934472814408188e-12,
+    "lorentz_dev_max": 5.490763399808644e-11,
+    "max_hops_per_route": 36,
+    "orc_stop_ties": 0,
+    "orc_choice_ties": 790
+   },
+   "baseline_seconds": 58.75220749499931,
+   "chain_seconds": 57.69676529699973,
+   "encoders": {
+    "chain_acc": 0.9990625,
+    "base_acc": 0.280625,
+    "chain_reachable": 1.0,
+    "base_reachable": 0.28125,
+    "chain_reachable_50": 1.0,
+    "base_reachable_50": 0.28125,
+    "chain_acc_shallow": 0.99875,
+    "chain_acc_deep": 0.9991071428571429,
+    "base_acc_shallow": 1.0,
+    "base_acc_deep": 0.17785714285714285,
+    "shallow_devices": 8,
+    "deep_devices": 56,
+    "nan_steps": 0,
+    "nan_outputs": 0,
+    "addr_radius_max": 6.018530981570613
+   },
+   "route_check": {
+    "n": 5000,
+    "stop_eq_owner_chain": 1.0,
+    "levels_eq": 1.0,
+    "stop_ties": 0,
+    "choice_ties": 0
+   },
+   "seconds": 120.21785302999979
+  }
+ ],
+ "seconds": 120.52284641400001
+}
