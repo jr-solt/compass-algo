@@ -61,21 +61,21 @@ def summaries() -> list[dict]:
 
 def tab_step0(s0: pd.DataFrame) -> str:
     s0 = s0[s0.seed == s0.seed.min()].copy()  # the substrate does not depend on the seed
-    s0["rbin"] = pd.cut(s0.r, RAD_BINS, right=False).astype(str)
+    s0["rbin"] = pd.cut(s0.r, RAD_BINS, right=False)
     lines = []
     for g, x in s0.groupby("graph", sort=False):
         ex = x[x.eps == 0]
         row = {"graph": g, "eps (rel. error on tangent vector)": "0 (exact float64)"}
-        for b, y in ex.groupby("rbin", sort=False):
+        for b, y in ex.groupby("rbin", observed=True):
             row[f"r {b}"] = f"{100 * y.reached_all_starts.mean():.0f}"
         rows = [row]
         for e, y in x[x.eps > 0].groupby("eps"):
             r = {"graph": g, "eps (rel. error on tangent vector)": f"{e:g}"}
-            for b, z in y.groupby("rbin", sort=False):
+            for b, z in y.groupby("rbin", observed=True):
                 r[f"r {b}"] = f"{100 * z.reached_frac.mean():.0f}"
             rows.append(r)
         lines.append(md(pd.DataFrame(rows).fillna("-")))
-        cnt = ex.groupby("rbin", sort=False).size()
+        cnt = ex.groupby("rbin", observed=True).size()
         lines.append("devices per bin: " + ", ".join(f"{b}: {c}" for b, c in cnt.items()))
     return "\n\n".join(lines)
 
@@ -119,8 +119,8 @@ def tab_oracle(S: list[dict], hops: pd.DataFrame) -> str:
     t = md(pd.DataFrame(rows))
     h = hops[hops.seed == hops.seed.min()].copy()
     h = h[h.sp > 0]
-    h["dbin"] = pd.cut(h.depth, [0, 2, 4, 6, 9, 12, 19], right=False).astype(str)
-    g2 = (h.groupby(["graph", "dbin"], sort=False)
+    h["dbin"] = pd.cut(h.depth, [0, 2, 4, 6, 9, 12, 19], right=False)
+    g2 = (h.groupby(["graph", "dbin"], sort=False, observed=True)
           .apply(lambda x: pd.Series({"routes": len(x),
                                       "chain stretch": round(x.chain.sum() / x.sp.sum(), 3),
                                       "global stretch": round(x.global_.sum() / x.sp.sum(),
@@ -128,19 +128,22 @@ def tab_oracle(S: list[dict], hops: pd.DataFrame) -> str:
                  include_groups=False).reset_index()) if "global_" in h else None
     if g2 is None:
         h = h.rename(columns={"global": "global_"})
-        g2 = (h.groupby(["graph", "dbin"], sort=False)
+        g2 = (h.groupby(["graph", "dbin"], sort=False, observed=True)
               .apply(lambda x: pd.Series({
-                  "routes": len(x),
+                  "routes": str(len(x)),
                   "chain stretch": round(x.chain.sum() / x.sp.sum(), 3),
                   "global greedy stretch": round(x.global_.sum() / x.sp.sum(), 3)}),
                   include_groups=False).reset_index())
+    g2 = g2.sort_values(["graph", "dbin"])
     return t + "\n\nStretch by target tree depth:\n\n" + md(g2.rename(
         columns={"dbin": "target tree depth"}))
 
 
 def tab_levels(lv: pd.DataFrame, prop: pd.DataFrame) -> str:
     rows = []
-    for (g, k, kind), x in lv.groupby(["graph", "level", "kind"], sort=False):
+    for (g, k, kind), x in lv.sort_values(["graph", "level", "kind"],
+                                          ascending=[True, True, False]).groupby(
+            ["graph", "level", "kind"], sort=False):
         rows.append({"graph": g, "level": k, "kind": kind,
                      "inputs/seed": int(x.n.mean()),
                      "encoder error, true frame %": fmt(*ci(x.indep_err), 100, 2),
@@ -148,7 +151,7 @@ def tab_levels(lv: pd.DataFrame, prop: pd.DataFrame) -> str:
                      "wrong at this level (any cause) %": fmt(*ci(x.uncond_wrong), 100, 2)})
     t1 = md(pd.DataFrame(rows))
     rows = []
-    for (g, k), x in prop.groupby(["graph", "first_wrong_level"], sort=False):
+    for (g, k), x in prop.groupby(["graph", "first_wrong_level"]):
         rows.append({"graph": g, "first wrong level": k, "inputs/seed": f"{x.n.mean():.0f}",
                      "still delivered to t %": fmt(*ci(x.final_correct_anyway), 100, 1)})
     return t1 + "\n\nPropagation: once a level goes wrong, how often the packet still " \
@@ -169,8 +172,10 @@ def tab_sleep(sl: pd.DataFrame, slv: pd.DataFrame) -> str:
                      "sec": f"{x.seconds.mean():.0f}"})
     t1 = md(pd.DataFrame(rows))
     rows = []
-    for (g, _sh, c, k), x in slv[slv.kind == "waypoint"].groupby(
-            ["graph", "shift", "condition", "level"], sort=False):
+    order = {c: i for i, c in enumerate(dict.fromkeys(slv.condition))}
+    sv = slv[slv.kind == "waypoint"].copy()
+    sv["co"] = sv.condition.map(order)
+    for (g, _co, k, _sh, c), x in sv.groupby(["graph", "co", "level", "shift", "condition"]):
         h, r = x[x.set == "heldout"], x[x.set == "replay"]
         rows.append({"graph": g, "condition": c, "level": k,
                      "held-out flip %": fmt(*ci(h.flip), 100, 2),
@@ -199,6 +204,15 @@ def tab_margin(per_dev: pd.DataFrame) -> str:
                                 "base_acc": "global-address acc %"}))
 
 
+def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    if n == 0:
+        return np.nan, np.nan
+    p = k / n
+    c = (p + z * z / (2 * n)) / (1 + z * z / n)
+    h = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return c - h, c + h
+
+
 def plot(per_dev: pd.DataFrame, s0: pd.DataFrame, path: Path, thr: float) -> None:
     import matplotlib
 
@@ -206,32 +220,37 @@ def plot(per_dev: pd.DataFrame, s0: pd.DataFrame, path: Path, thr: float) -> Non
     import matplotlib.pyplot as plt
 
     graphs = list(dict.fromkeys(per_dev.graph))
-    fig, axes = plt.subplots(1, len(graphs), figsize=(5.6 * len(graphs), 4.2), squeeze=False)
+    fig, axes = plt.subplots(1, len(graphs), figsize=(5.8 * len(graphs), 4.3), squeeze=False)
     for ax, g in zip(axes[0], graphs, strict=True):
-        x = per_dev[per_dev.graph == g]
-        deps = sorted(x.depth.unique())
+        x = per_dev[per_dev.graph == g].copy()
+        x["rbin"] = pd.cut(x.r, RAD_BINS, right=False)
+        bins = [b for b in x.rbin.cat.categories if (x.rbin == b).any()]
+        pos = np.arange(len(bins))
         for j, (col, lab) in enumerate((("base", "global address (8a), uncapped"),
                                         ("chain", "waypoint chain"))):
-            per_seed = x.assign(ok=x[col] >= thr).groupby(["seed", "depth"]).ok.mean()
-            m = [ci(per_seed.xs(d, level="depth"))[0] for d in deps]
-            h = [ci(per_seed.xs(d, level="depth"))[1] for d in deps]
-            ax.errorbar(deps, 100 * np.array(m), yerr=100 * np.nan_to_num(np.array(h)),
-                        color=SERIES[j], marker="o", ms=5, lw=1.8, capsize=0, label=lab,
-                        mec="white", mew=1)
-        e = s0[(s0.graph == g) & (s0.eps == 0) & (s0.seed == s0.seed.min())]
-        ex = e.groupby("depth").reached_all_starts.mean()
-        ax.plot(ex.index, 100 * ex.values, color=INK2, ls="--", lw=1.2,
+            m, lo, hi = [], [], []
+            for b in bins:
+                y = x[x.rbin == b][col] >= thr
+                m.append(y.mean())
+                a_, b_ = wilson(int(y.sum()), len(y))
+                lo.append(y.mean() - a_)
+                hi.append(b_ - y.mean())
+            ax.errorbar(pos, 100 * np.array(m), yerr=100 * np.clip(np.array([lo, hi]), 0, 1),
+                        color=SERIES[j], marker="o", ms=6, lw=2, capsize=0, label=lab,
+                        mec="white", mew=1.2, elinewidth=1.2)
+        e = s0[(s0.graph == g) & (s0.eps == 0) & (s0.seed == s0.seed.min())].copy()
+        e["rbin"] = pd.cut(e.r, RAD_BINS, right=False)
+        ex = [e[e.rbin == b].reached_all_starts.mean() for b in bins]
+        ax.plot(pos, 100 * np.array(ex), color=INK2, ls="--", lw=1.2,
                 label="exact coordinates, no encoder (step 0)")
-        cnt = x[x.seed == x.seed.min()].groupby("depth").size()
-        for d, c in cnt.items():
-            ax.annotate(f"{c}", (d, -6), ha="center", fontsize=7, color=INK2,
-                        annotation_clip=False)
+        ax.set_xticks(pos, [f"{b.left:g}–{b.right:g}\nn={int((x.rbin == b).sum())}"
+                            for b in bins])
         ax.set_title(f"{g}1k", loc="left", fontsize=10, color=INK)
-        ax.set_xlabel("target tree depth (devices per depth below the axis)", fontsize=8.5,
-                      color=INK2, labelpad=12)
-        ax.set_ylabel(f"devices reachable (≥ {thr:.0%} of inputs) %", fontsize=8.5,
+        ax.set_xlabel("target device radius (hyperbolic); n = targets over 8 seeds",
+                      fontsize=8.5, color=INK2)
+        ax.set_ylabel(f"targets reachable (≥ {thr:.0%} of inputs) %", fontsize=8.5,
                       color=INK2)
-        ax.set_ylim(-2, 104)
+        ax.set_ylim(-3, 104)
         ax.grid(color=GRID, lw=0.8)
         ax.set_axisbelow(True)
         for sp in ("top", "right"):
@@ -240,8 +259,8 @@ def plot(per_dev: pd.DataFrame, s0: pd.DataFrame, path: Path, thr: float) -> Non
             ax.spines[sp].set_color(GRID)
         ax.tick_params(colors=INK2, labelsize=8)
     axes[0][0].legend(frameon=False, fontsize=8, loc="lower left")
-    fig.text(0.01, 0.01, "Bars: 95% CI over seeds of the per-depth reachable fraction.",
-             fontsize=7.5, color=INK2)
+    fig.text(0.01, 0.01, "Bars: 95% Wilson interval over targets pooled across seeds. "
+             "8a/8b's contract only allowed r ≤ 7.", fontsize=7.5, color=INK2)
     fig.tight_layout(rect=(0, 0.03, 1, 1))
     fig.savefig(path, dpi=150)
     plt.close(fig)
