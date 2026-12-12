@@ -2195,3 +2195,76 @@ codebook: sphere codes for the fan-outs that occur - 205 floats (mesh1k), 1,469
 **Verdict on bandwidth.** With labels, table-free routing costs ~2.5x (shallow
 graphs) to ~5x (meshes) the bit-hops of table-based AER, in exchange for zero routing
 state, runtime any-to-any rewiring, and table-free self-repair (7g).
+
+## Phase 7j: Dodger's object brain on a 196-device eye - failures and cost (2026-12-12)
+
+Script: experiments/phase7j_dodger_distributed.py (results/phase7j_failures.csv,
+results/phase7j_cost_s0.csv; needs `jr-solt/dodger` next to this repo, unmodified).
+Agent: Dodger's current-best forage brain (ObjectAgent, `--shift learned
+--shared-error --chain 0.9 --delay 3`). Device network: one device per patch
+position (14x14 = 196), grid layout with jitter, links within distance 1.5 (583
+links, ~8-neighbourhood), s3d-ada embedding, BFS tree depth 9.
+
+**Mapping.** Local per device: patch matching, opacity, per-position outcome links.
+Routed neighbour messages: object windows (patch types within 3 cells), shift
+learning (lit objects within 4 cells). Global, on the spanning tree: move scores,
+the shared error, and syncing the shared dictionaries (patch types, object
+prototypes, shift kernels - shared by all positions and adapted every frame).
+Implemented as delivery masks on the original code: a subclass routes window counts
+and shift co-firing through per-pair delivery masks and blanks unusable positions.
+Self-test: with all masks on it reproduces ObjectAgent exactly for 8,000 steps; the
+harness reproduces Dodger's own train.py run (seed 0: 37.1%/40.2% at 20k, 6.4%/70.7%
+at 25k, identical).
+
+**Failure test.** Train to 60k steps, kill devices, run to 100k; score = food caught
+- foe hit rate, mean of 80k-100k, 2 seeds (half-spread <= 0.03). `none`: old
+coordinates and tree; a device whose tree path to the root is broken is cut off
+from every global sum. `repair`: re-embed the live graph, BFS tree from a live sink -
+free for this brain, because its state is keyed by grid position, not network
+address.
+
+| failure | dead | cut off (none) | score, no repair | score, repair | first 5k after, repair |
+|---|---|---|---|---|---|
+| none (control) | 0 | 0 | 0.746 | - | - |
+| 10% random | 20 | 47.5 | 0.636 | 0.705 | 0.703 |
+| 30% random | 59 | 107 | -0.021 (blind) | 0.630 | 0.647 |
+| centre 4x4 block | 16 | 180 | 0.019 (blind) | 0.706 | 0.670 |
+| left 3 columns | 42 | 1 | 0.729 | 0.709 | 0.732 |
+| tree root + nearest, 5% | 10 | 186 | 0.019 (blind) | 0.743 | 0.659 |
+
+(pre-failure, 40k-60k: 0.717; random play ~0)
+
+**Findings.**
+1. **With tree repair the agent barely notices**: losing the centre of its eye costs
+   0.04, a tenth of the devices 0.04, the tree root 0.00, 30% of devices 0.12 - and it
+   recovers within ~5k steps. The brain's position-keyed, shared-dictionary design is
+   naturally robust once its global sums reach every live device.
+2. **Without repair, the aggregation tree is the single point of failure**, not
+   routing: greedy neighbour messages lose <= 1.7% of window links even at 30% dead
+   (local routes are short), but any dead tree ancestor cuts a whole subtree out of
+   the decision. A root-area or centre failure (the root sits at the centre) blinds
+   the agent completely; 30% random failures leave 30 of 196 devices usable.
+   Contrast with 7g, where greedy routing (long synapses) was what broke.
+3. **The cost is sharing, not spikes** (intact sheet, 2,000 frames, seed 0):
+
+| per frame | messages | bits |
+|---|---|---|
+| object-window geocasts (r = 3) | 1,918 | 92 kbit |
+| shift-learning geocasts (r = 4) | 2,565 | 123 kbit |
+| tree reductions (scores, shared error, action) | 390 | 94 kbit |
+| dictionary sync (patch types, object prototypes, shift kernels) | - | **12.2 Mbit** |
+| lookahead refresh (every 100 frames, amortized) | - | **4.8 Mbit** |
+| latency (critical path) | | ~30 hops (window <= 16 + 2 x tree depth 9) |
+
+   ~98% of bandwidth goes to keeping shared weights identical on every device
+   (object prototypes are 200-float rows; the merged update set is broadcast down all
+   195 tree edges each frame). At ~1 ms/hop the decision latency is ~30 ms, but ~17
+   Mbit/frame is far beyond low-power radio (802.15.4: ~250 kbit/s).
+4. Greedy detours on short pairs: a radius-3 window can need up to 16 hops on the tree
+   embedding (physical distance <= ~3).
+
+**What would make it practical (untested):** sync dictionaries every N frames
+instead of every frame (the run should tolerate stale prototypes, since they adapt
+slowly), quantize prototype deltas, or drop weight sharing for per-region
+dictionaries; replace the single tree with two embeddings/roots (7f) so one dead
+ancestor cannot cut off a subtree even without repair.

@@ -1,7 +1,7 @@
 # A neural network whose synapses are greedy routes
 
 *Application study on top of the compass/S3D hyperbolic embeddings (experiments
-Phases 7a-7i, December 2026). Raw per-phase notes, including dead ends and
+Phases 7a-7j, December 2026). Raw per-phase notes, including dead ends and
 corrections, are in `graph_routing_experiment_notes.md`.*
 
 ## Summary
@@ -303,6 +303,32 @@ frame, the mesh's first packets still need fragmentation. The comparison is
 generous to us: a table-based system would route on shortest paths (~25% fewer hops
 on the mesh).
 
+### 4.8 Case study: Dodger's object brain on a 196-device eye (7j)
+
+A real agent instead of a synthetic task: the current-best forage brain from
+[`jr-solt/dodger`](https://github.com/jr-solt/dodger) (grown patch and object types,
+chained delayed value, imagined moves), mapped onto one device per patch position
+(196 devices, s3d-ada, tree depth 9). Neighbour computations (object windows, shift
+learning) go over greedy routes; move scores, the shared error and the shared
+dictionaries go over the spanning tree. The distributed version reproduces the
+original exactly when nothing fails.
+
+| Failure at 60k of 100k steps | Score, no repair | Score, tree rebuilt |
+|---|---|---|
+| none (control) | 0.746 | - |
+| 10% random | 0.636 | 0.705 |
+| 30% random | -0.021 (blind) | 0.630 |
+| centre 4x4 of the eye | 0.019 (blind) | 0.706 |
+| tree root area, 5% | 0.019 (blind) | 0.743 |
+
+Score = food caught - foe hit rate, mean of the last 20k steps, 2 seeds. Rebuilding
+is free here (the brain's state is keyed by grid position), and with it the agent
+loses at most 0.04 except at 30% failures. Without it, the aggregation tree is the
+single point of failure: one dead ancestor removes a whole subtree from every
+decision. Cost per frame: ~30 hops of latency, but ~17 Mbit - 98% of it syncing the
+patch, object and shift dictionaries that every position shares. Weight sharing,
+not spike traffic, is what a deployment would have to redesign.
+
 ## 5. Comparison with a table-based design
 
 | | Table-based (SpiNNaker-style) | This design |
@@ -363,6 +389,8 @@ uv run python phase7g_self_repair.py routing   # failures: routing
 uv run python phase7g_self_repair.py learn random 0.1   # failures: learning (see docstring)
 uv run python phase7h_packet_size.py           # coordinate headers
 uv run python phase7i_path_labels.py           # path labels
+# Dodger case study: needs the dodger repo next to this one (see the script's docstring)
+uv run python phase7j_dodger_distributed.py base 0  # then: fail 0 SCENARIO POLICY, cost 0, merge
 ```
 
 ## References
