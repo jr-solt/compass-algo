@@ -1931,3 +1931,51 @@ Same task and parameters as 7c.
 
 **Scale note.** 150k steps = ~750 cue presentations per assembly. Every one of the
 ~80 moves per synapse is a single stored-address write on the sender.
+
+## Phase 7e: learning with every spike routed - latency and packets (2026-12-12)
+
+Script: experiments/phase7e_routed_learning.py (results/phase7e_routed_learning.csv).
+Same task/parameters as 7c-7d, 30k steps, 1 seed. Every synapse now carries its
+real strict-greedy path to its target point (vectorized router; landing asserted
+equal to the Voronoi device for all 200k initial synapses; multicast counter checked
+against a brute-force prefix trie, 0/200 mismatches). Timing: cued neurons fire at a
+random tick in [0, Wn/2); a spike arrives after `hops` ticks; it counts as co-firing
+only if the receiver fired *and* the spike arrived before tick Wn, otherwise it is
+depressed like a miss. Packets: table-free multicast snapshot every 5k steps.
+Sanity: Wn = inf reproduces 7d at 30k (copy AUC 0.853 vs 0.847).
+
+| assemblies | Wn (ticks) | copy AUC | random-turnover AUC | copy mates | mate-synapse hops | late co-firings (copy) | tx/spike copy (unicast 323) |
+|---|---|---|---|---|---|---|---|
+| scattered | inf | 0.853 | 0.735 | 32.7% | 16.2 | 0% | 115 |
+| scattered | 32 | 0.806 | 0.677 | 31.1% | 15.2 | 14% | 112 |
+| scattered | 16 | 0.641 | 0.562 | 16.9% | 9.4 | 35% | 114 |
+| scattered | 8 | 0.557 | 0.522 | 7.7% | 5.9 | 53% | 120 |
+| spatial | inf | 0.808 | 0.723 | 36.2% | 1.0 | 0% | 97 |
+| spatial | 32 | 0.828 | 0.720 | 36.5% | 1.0 | 1% | 96 |
+| spatial | 16 | 0.836 | 0.717 | 39.3% | 1.0 | 4% | 94 |
+| spatial | 8 | 0.855 | 0.745 | 39.7% | 1.0 | 5% | 94 |
+
+(mesh1k random-wiring paths: mean 16.2 hops, max 37. Hottest device ~19-20x mean
+forwarding load in every run - the 7a root hotspot, unchanged by learning.)
+
+**Findings.**
+1. **Latency turns the network into a locality-biased learner.** With scattered
+   assemblies, learning degrades as the window shrinks below ~2x the mean path
+   (Wn 32: -0.05 AUC; Wn 16: -0.21; Wn 8: near chance). What survives is the short
+   end: mate synapses kept by learning average 9.4 hops at Wn 16 and 5.9 at Wn 8,
+   vs 16.2 with no latency. Late arrivals are depressed and pruned, so the network
+   only learns correlations that are near in *hop* distance.
+2. **Spatially local correlations are immune.** Spatial-assembly mates sit ~1 hop away
+   (same or adjacent device - greedy hops track physical proximity at this cluster
+   size), so even Wn 8 loses nothing (0.855, single seed; differences across windows
+   are within noise). This is the regime the hardware fits: sensor-style networks
+   where what fires together is physically close.
+3. **copy stays ahead of random turnover in every cell** (+0.04 to +0.12 AUC).
+4. **Packets.** Multicast cuts the unicast cost (323 hop-transmissions per spike at
+   K = 20) to 94-129. Learning local wiring lowers it further (spatial copy 94-97 vs
+   random turnover 119). The root hotspot (~20x mean load) is untouched - load
+   balancing is still open (7a finding 3).
+
+**Design rule.** Presentation window (how long a pattern is held, in units of per-hop
+latency) must exceed ~2x the typical path length, or only short-range correlations
+are learnable. At ~1 ms/hop on a wireless mesh, 16-hop paths need >= ~32 ms windows.
