@@ -79,7 +79,7 @@ drops below a threshold get a new address. Which address is the learning rule
 | Spikes as multicast packets across a mesh of devices | Known: SpiNNaker (with per-chip routing tables, up to 1,024 entries) |
 | Rewiring toward recently-spiking senders | Known: SpiNNaker structural plasticity's "last neuron" partner selection (Bogdan et al. 2018) |
 | Wireless sensor motes as neural network hardware | Proposed: Serpen 2025 (conventional addressing) |
-| Neurons with learned positions in space | Spatial SNNs, arXiv:2512.10011 (simulation, no routing substrate) |
+| Neurons with learned positions in space | Spatial SNNs, Landsmeer et al. 2025 (simulation, no routing substrate) |
 | Brain wiring is greedy-navigable in hyperbolic space | Allard & Serrano 2020 (motivation, not used directly) |
 | **Runtime any-to-any rewiring with zero routing state on an irregular network, and its behaviour under latency, failures and header cost** | Not found in the literature - this study |
 
@@ -373,14 +373,17 @@ uv run python phase7i_path_labels.py           # path labels
 - C. De Sa, A. Gu, C. Ré, F. Sala. Representation tradeoffs for hyperbolic
   embeddings. ICML 2018.
 - T. Bläsius, T. Friedrich, M. Katzmann, A. Krohmer. Hyperbolic embeddings for
-  near-optimal greedy routing. ACM Journal of Experimental Algorithmics, 2020.
+  near-optimal greedy routing. ACM Journal of Experimental Algorithmics 25, 2020
+  (ALENEX 2018).
 - P. A. Bogdan, A. G. D. Rowley, O. Rhodes, S. B. Furber. Structural plasticity on the
   SpiNNaker many-core neuromorphic system. Frontiers in Neuroscience, 2018.
 - A. Allard, M. Á. Serrano. Navigable maps of structural brain networks across
   species. PLoS Computational Biology, 2020.
 - G. Serpen. Wireless sensor networks as parallel and distributed hardware platform
   for artificial neural networks. arXiv:2510.26492, 2025.
-- Greedy routing and Delaunay triangulation containment (necessary and sufficient
-  condition, Euclidean plane). arXiv:0903.5208.
-- Spatial spiking neural networks (neurons with learned positions). arXiv:2512.10011,
-  2025.
+- M. Ghaffari, B. Hariri, S. Shirmohammadi. On the necessary and sufficient
+  condition of greedy routing supporting geographical data networks.
+  arXiv:0903.5208, 2009.
+- L. P. L. Landsmeer, A. Movahedin, M. Negrello, S. Hamdioui, C. Strydis. Spatial
+  spiking neural networks enable efficient and robust temporal computation.
+  arXiv:2512.10011, 2025.
