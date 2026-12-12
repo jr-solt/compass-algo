@@ -62,3 +62,7 @@ dataset) goes in `data/`; the Phase 6d notes give the fetch command. Each experi
 script's docstring describes its setup and where it writes results (`results/`,
 git-ignored, like `data/`). The Phase 7 scripts use synthetic graphs and need no
 data.
+
+## License
+
+MIT - see [`LICENSE`](LICENSE).
