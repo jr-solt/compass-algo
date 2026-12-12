@@ -228,9 +228,11 @@ def main() -> None:
         pres.append(pre)
         rows += r
     pd.DataFrame(rows).to_csv(OUT / f"sleep_seed{args.seed}_stage{args.stage}.csv", index=False)
-    (OUT / f"pre_seed{args.seed}.json").write_text(json.dumps(
-        {"seed": args.seed, "pre": pres, f"seconds_stage{args.stage}":
-         time.perf_counter() - t0}, indent=1))
+    pj = OUT / f"pre_seed{args.seed}.json"
+    meta = json.loads(pj.read_text()) if pj.exists() else {}  # keep other stages' timings
+    meta.update({"seed": args.seed, "pre": pres,
+                 f"seconds_stage{args.stage}": time.perf_counter() - t0})
+    pj.write_text(json.dumps(meta, indent=1))
     print(f"total {time.perf_counter() - t0:.0f}s")
 
 

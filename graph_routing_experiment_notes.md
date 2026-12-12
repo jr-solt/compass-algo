@@ -2356,3 +2356,25 @@ under a tight hinge (up to 5.8%) than under B (<= 2.5%). New-task cost at
 lambda 0.3: C m=0.1 is within 3 points of A in all 4 cells; B in 2 of 4.
 Dependency note: torch (CPU wheels) added, with a uv override that keeps
 mpmath 1.4.1.
+
+### Phase 8b: closing the protection gap (2026-12-12)
+
+Code, config and full write-up: `phase8b/` (`run.py`, `config.toml`, `report.py`,
+`RESULTS.md`). This is 8a's pipeline with 8 seeds, a 95% t-CI and paired deltas, at
+shifts 0.75 and 1.0 on hk1k and mesh1k. 8a's region hinge C let held-out (not
+replayed) old inputs flip 2.1–5.4%, against B's 1.3–2.1%.
+- **Fix:** jittering the replay buffer at cluster scale, x + ε with ε ~ N(0, leaf
+  std²) (σ = 1; the requested sweep stopped at 0.5). This cuts held-out flips to
+  0.66–1.47%, below B in all 4 cells (paired, significantly in 3), and keeps
+  0.82–0.85 of C's drift.
+- **Smaller jitter:** σ = 0.1–0.5 helps only gradually (hk 1.0: 5.1 → 3.1%).
+- **C+B:** adding B's distance term mostly turns C into B (λ ≥ 0.1: drift 0.16–0.32 × C).
+- **C+noise+B:** σ = 1 with λ = 0.01 gives the lowest held-out flips (0.38–1.22%) at
+  half the drift freedom.
+- **New-task cost, 8a's point 5 redone with CIs:** every anchor costs about 1 of the
+  16 new clusters (B −6.1 ± 3.1, C −5.0 ± 2.7, C+noise s=1 −5.2 ± 2.7 points, pooled).
+  Costs come in whole clusters, so with 8 seeds the CIs are ±3–7 points per cell.
+  8a's "C costs ≤ 3 points" was a 3-seed artefact.
+- **Success:** met by C+noise s=1 in 4/4 cells under the "CI not entirely below −3"
+  reading. No anchor meets "mean within 3 points" in more than 2 of 4 cells.
+- **Numerics:** clean (448 sleep runs, float64, 0 NaN, 0 ties).

@@ -7,7 +7,7 @@
    "test_acc": 0.99640625,
    "replay_acc": 0.9953125,
    "heldout_margin_median": 1.558218080028002,
-   "seconds": 26.52465524299987
+   "seconds": 22.542647160999877
   },
   {
    "graph": "mesh",
@@ -15,8 +15,9 @@
    "test_acc": 0.99921875,
    "replay_acc": 1.0,
    "heldout_margin_median": 1.1773015487727054,
-   "seconds": 25.31447728000012
+   "seconds": 22.94398822200037
   }
  ],
+ "seconds_stage2": 489.2054637759993,
  "seconds_stage1": 1829.9071520889997
 }
