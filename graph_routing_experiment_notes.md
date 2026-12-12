@@ -1834,3 +1834,68 @@ is part of the experiment.
 within the radius budget (~28 in the ball), not an empirical regularity: any synapse
 target point is delivered to the device whose Voronoi cell contains it. Deep device
 networks (BFS depth >> ~50) need the polar representation (6i) before this holds.
+
+## Phase 7c: learning by moving synapse target points (2026-12-12)
+
+Script: experiments/phase7c_point_learning.py (results/phase7c_point_learning.csv,
+per-seed phase7c_seed*.csv). Substrate: mesh1k s3d-ada (Delaunay per 7b), 10 neurons
+per device, each neuron 0.05 from its device (sub-cells). Synapse = (point, weight)
+at the sender; delivery = Voronoi device, then its nearest local neuron.
+
+**Task.** 200 cell assemblies (~50 neurons) to be discovered from activity: each step
+one assembly is cued (60% of members fire) plus 0.3% background noise. Hebbian:
+both fire -> w += 0.1; sender fires alone -> w -= 0.025. Every 50 steps synapses with
+w < 0.05 are moved and reset to 0.15. Fan-out K = 20 (chance of a mate ~0.5%, so
+weights-only *cannot* find assemblies - the realistic sparse-bandwidth regime).
+Assemblies `random` (scattered) or `spatial` (all neurons on a k-means cluster of
+physically adjacent mesh devices). 10k steps, 3 seeds (sd <= 0.01 everywhere).
+
+Move rules: fixed (none), random (jump to a uniformly random neuron = standard
+synaptic turnover), drift (random geometric step of one median edge, 5.1), copy (jump
+to the address of a neuron that recently spiked into the sender while it fired -
+the address rides in the packet; 16-slot buffer, skip existing targets), toward
+(halfway along the geodesic to that address), dense (fixed, K = 200 reference).
+
+| condition | mates (rand / spatial) | completion AUC (rand / spatial) |
+|---|---|---|
+| fixed K=20 | 0.5% / 0.6% | 0.515 / 0.517 |
+| dense K=200 (10x budget) | 0.5% / 0.6% | 0.623 / 0.633 |
+| random turnover | 4.3% / 5.1% | 0.604 / 0.600 |
+| drift (geometric) | 0.8% / 0.7% | 0.508 / 0.504 |
+| toward (geometric) | 4.3% / 9.9% | 0.522 / 0.537 |
+| **copy (address from packet)** | **14.0% / 16.0%** | **0.677 / 0.673** |
+
+(AUC: cue 30% of an assembly, rank all other neurons by summed weight from the cue.
+Still rising at 10k steps for copy and random - not converged.)
+
+**Findings.**
+1. **Rewiring wins; geometry doesn't.** copy reaches 28-32x chance mates and beats a
+   fixed network with 10x the synapses (AUC 0.677 vs 0.623). It needs only that any
+   address be instantly valid - which is exactly what point addressing gives for free.
+2. **Continuous geometric moves fail, for a structural reason.** Hyperbolic space here
+   is tree-shaped:
+   - *toward*: the geodesic between two far points passes near their common ancestor,
+     so halfway points land on near-root cells. Probe (spatial, seed 1): the top 1% of
+     neurons receive 68% of all synapses, 68% of neurons receive none; hot receivers
+     sit at median radius 5.9 vs 13.8 overall. More mates (9.9%) but completion
+     drops below plain random turnover.
+   - *drift*: a random step goes mostly outward (volume grows toward the boundary),
+     i.e. down into the same subtree / leaf cell - re-sampling the same few
+     receivers instead of exploring. Below random turnover; near chance.
+   Interpolating between addresses means "go up the tree"; perturbing one means
+   "go down it". Neither tracks activity correlation.
+3. **Spatial locality doesn't rescue geometry** - spatial assemblies help toward's mate
+   count (9.9% vs 4.3%) but tree/hyperbolic proximity is not physical proximity
+   (mesh neighbours can sit in different subtrees), and the root pile-up dominates.
+4. **Cost comparison that matters.** copy made ~10 moves per synapse (~2M rewires).
+   Each is one stored address here; a table-based multicast design would rewrite
+   entries along each path (~16 hops on this mesh), i.e. tens of millions of table
+   updates. That - not geometric learning - is the substrate's value.
+
+**Revised claim.** The geometry is for *routing*; learning should treat point
+addresses as opaque, freely rewritable labels and get candidates from traffic
+(co-firing senders). "Learning by moving points" in the continuous sense is
+falsified on this setup. Open: copy not converged (run longer); a learning rule that
+uses geometry *without* interpolation (e.g. sample a co-firing sender's tree
+neighbours = its siblings/children cells) only helps if assemblies are tree-local,
+which is a property of the embedding, not of the task.
