@@ -21,3 +21,5 @@ cache/
 # Phase 8a bulky per-input outputs (regenerate with phase8a/run.py)
 phase8a/out/*.csv.gz
 phase8a/out/*.png
+# Phase 8c bulky per-input outputs (regenerate with phase8c/run.py)
+phase8c/out/*.csv.gz

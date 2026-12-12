@@ -1,0 +1,51 @@
+# Phase 8c: coarse-to-fine addressing (waypoint chains). Seed via --seed.
+# Targets: 64 old + 16 new leaves on distinct devices drawn from ALL devices (8a capped
+# at r <= 7). 1000 leaves (one per device) was tried first: even shallow targets were
+# only ~40% accurate, a memorization-capacity limit, not a depth one (see RESULTS).
+# Substrates: 7a's hk1k / mesh1k with s3d-ada (7a's fixed graph seed 42), unchanged.
+
+graphs = ["hk", "mesh"]
+torch_threads = 1
+reach_threshold = 0.9            # a device is "reachable" if >= 90% of its test inputs route to it
+shallow_radius = 7.0             # 8a/8b's contract limit: shallow = r <= 7, deep = r > 7
+run_sleep = true
+
+[step0]
+n_starts = 10                    # random sources per device
+eps_rel = [1e-1, 1e-2, 1e-3, 1e-4, 1e-6, 1e-8]   # relative error on the tangent vector at 0
+
+[chain]
+step_radius = 6.0                # each waypoint within this hyperbolic distance of the previous
+mp_dps = 60                      # mpmath digits for the per-edge Lorentz matrices
+oracle_starts = 10               # exact-address chain routing: sources per device
+route_sample = 5000              # encoder addresses routed for real (rest: local-owner composition)
+
+[data]                           # 8a's mixture: 4^3 = 64 leaves (+16 new in sleep)
+dim = 64
+branching = 4
+level_scales = [4.0, 2.0, 1.0]
+noise = 0.5
+train_per_cluster = 200
+test_per_cluster = 100
+
+[model]
+hidden = [128, 128]
+lr = 3e-3
+lr_final = 1e-5
+batch = 512
+pre_steps = 6000
+init_out_scale = 0.1
+
+[sleep]
+n_new = 16
+shifts = [1.0]
+steps = 3000
+lr = 1e-2
+replay_per_cluster = 20          # 1280 replayed inputs, as 8a
+lam = 0.3
+margin = 0.1
+sigma = 1.0                      # 8b's best: jitter = 1 x leaf std
+leaf_std = 0.5
+n_cand = 64                      # competitors: 64 devices nearest the pre-sleep address, per level
+# condition -> level weighting of the per-level hinge (none = A, no anchor)
+conditions = { "A" = "none", "C+noise uniform" = "uniform", "C+noise shallow" = "shallow", "C+noise deep" = "deep" }
