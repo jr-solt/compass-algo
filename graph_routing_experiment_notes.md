@@ -2142,9 +2142,56 @@ Smallest lossless encoding and its cost:
    ~22 (hk) and would cut the overhead to ~2-3x AER. It is *not implemented*: routers
    would have to rebuild coordinates from the label, which needs an embedding whose
    per-node sphere codes are locally reproducible (e.g. hash-seeded by node id) -
-   today's draw from one sequential RNG.
+   today's draw from one sequential RNG. *[7i correction: wrong - `_sphere_points` is
+   seeded by (seed, k), so the embedding is already locally reproducible; and a
+   decodable label must also carry child counts, so it is ~62-76 bits on the mesh,
+   not ~30. See 7i.]*
 
 **Verdict.** Packet size doesn't kill the idea, but at float coordinates it costs
 roughly an order of magnitude in bandwidth versus table-based AER. Worth pursuing
 only with compact path labels; that, plus the local-wiring regime (7e, 7g), is the
 viable design.
+
+## Phase 7i: path labels instead of coordinates (2026-12-12)
+
+Script: experiments/phase7i_path_labels.py (results/phase7i_path_labels.csv).
+**Correction to 7h:** s3d-ada is already locally reproducible - `_sphere_points` is
+seeded by (seed, k), and a child's position depends only on its parent's position,
+its grandparent's (to orient the code), the parent's child count, the child's index,
+and the edge length 2*max(ell(tdeg parent), ell(tdeg child)). So a router can replay
+the BFS path from the root and rebuild exact coordinates; no embedding change needed.
+
+**Label:** 6-bit depth, then per level gamma(child count + 1) + ceil(log2 count) bits
+of child index, the target's own child count (its edge length needs it), and a 4-bit
+local neuron index (delivery by index, no sub-cell point). Variant: child counts
+Huffman-coded with one table shared by all routers.
+
+| graph | decoded bit-identical | label bits (gamma) | label bits (Huffman) | bit-hops vs AER | vs 7h lossless fixed-point | first packet, K=20 |
+|---|---|---|---|---|---|---|
+| mesh1k (depth 18) | 1000/1000 | 75.6 (max 129) | 61.8 (max 106) | x5.8 / **x4.9** | x9.8 | 158 B (max 204) |
+| hk1k (depth 5) | 1000/1000 | 47.4 (max 72) | 34.0 (max 53) | x3.1 / **x2.5** | x5.4 | 89 B (max 102) |
+| hk32k (depth 7) | 2000/2000 sampled | 80.7 (max 119) | 57.5 (max 86) | - | - | - |
+
+Greedy delivery on decoded coordinates: 100% of 200k synapses on both 1k graphs.
+Router side: decode = one Mobius step per tree level (Python ~60-190 us/label; a few
+us in C, and label prefixes are shared, so a prefix cache would amortize it). Shared
+codebook: sphere codes for the fan-outs that occur - 205 floats (mesh1k), 1,469
+(hk1k), 15,624 (hk32k), identical on every device and independent of the wiring.
+
+**Findings.**
+1. **Labels work and are exact**: bit-identical coordinates, so every 7b-7g guarantee
+   carries over unchanged.
+2. **They halve the header cost** (mesh x9.8 -> x4.9 AER; hk1k x5.4 -> x2.5), but not
+   to the ~2-3x I projected for the mesh: the decodable label must carry each
+   ancestor's child count, and counts cost more than the indices (mesh: 33 of 62
+   bits after Huffman; indices 19).
+3. **Depth is the cost driver.** Shallow scale-free trees get to ~2.5x AER with
+   ~100-byte first packets (fits an 802.15.4 frame); the mesh (depth 18) stays ~5x
+   with ~160-byte first packets (still needs fragmentation).
+4. Remaining levers, untested: bucketing fan-outs (code sizes rounded to powers of 2
+   so counts compress to ~1-2 bits - an embedding change, slightly longer edges), and
+   shallower trees (more roots, 7f, also shorten labels).
+
+**Verdict on bandwidth.** With labels, table-free routing costs ~2.5x (shallow
+graphs) to ~5x (meshes) the bit-hops of table-based AER, in exchange for zero routing
+state, runtime any-to-any rewiring, and table-free self-repair (7g).
