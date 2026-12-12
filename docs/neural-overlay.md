@@ -1,7 +1,7 @@
 # A neural network whose synapses are greedy routes
 
 *Application study on top of the compass/S3D hyperbolic embeddings (experiments
-Phases 7a-7j, December 2026). Raw per-phase notes, including dead ends and
+Phases 7a-7k, December 2026). Raw per-phase notes, including dead ends and
 corrections, are in `graph_routing_experiment_notes.md`.*
 
 ## Summary
@@ -329,6 +329,15 @@ decision. Cost per frame: ~30 hops of latency, but ~17 Mbit - 98% of it syncing 
 patch, object and shift dictionaries that every position shares. Weight sharing,
 not spike traffic, is what a deployment would have to redesign.
 
+Most of that traffic turns out to be unnecessary (7k). If devices match against a
+published copy of the dictionaries and merge their accumulated matches only every
+1,000 frames (count-based EMA merge, 8-bit values, lookahead also refreshed every
+1,000 frames), the agent learns as well as with per-frame sync (score 0.766 vs 0.768,
+2 seeds) and traffic falls ~18x, to ~1 Mbit per frame. The merge rule matters:
+summing stale per-frame updates overshoots and destroys learning even at every 10
+frames. The remaining ~0.3 Mbit per frame is the brain's per-frame neighbour and
+tree messages.
+
 ## 5. Comparison with a table-based design
 
 | | Table-based (SpiNNaker-style) | This design |
@@ -391,6 +400,7 @@ uv run python phase7h_packet_size.py           # coordinate headers
 uv run python phase7i_path_labels.py           # path labels
 # Dodger case study: needs the dodger repo next to this one (see the script's docstring)
 uv run python phase7j_dodger_distributed.py base 0  # then: fail 0 SCENARIO POLICY, cost 0, merge
+uv run python phase7k_dodger_sync.py run 0 1000 q8 r1000   # sparse dictionary sync; cost, merge
 ```
 
 ## References
