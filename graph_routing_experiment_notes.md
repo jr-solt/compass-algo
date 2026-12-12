@@ -2236,8 +2236,8 @@ address.
 
 **Findings.**
 1. **With tree repair the agent barely notices**: losing the centre of its eye costs
-   0.04, a tenth of the devices 0.04, the tree root 0.00, 30% of devices 0.12 - and it
-   recovers within ~5k steps. The brain's position-keyed, shared-dictionary design is
+   0.04, a tenth of the devices 0.04, the tree root 0.00, 30% of devices 0.12. Most of
+   the score is back within the first 5k steps (0.65-0.73), the rest by 20k. The brain's position-keyed, shared-dictionary design is
    naturally robust once its global sums reach every live device.
 2. **Without repair, the aggregation tree is the single point of failure**, not
    routing: greedy neighbour messages lose <= 1.7% of window links even at 30% dead
