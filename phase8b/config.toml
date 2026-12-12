@@ -31,5 +31,10 @@ leaf_std = 0.5                   # within-leaf std of the inputs (8a data.noise)
 # Stage 2: the best sigma with the best lambda, chosen from stage 1 by the rule in
 # RESULTS.md and filled in here before running `run.py --stage 2`.
 [combo]
-sigma = "unset"
-dist = "unset"
+# Chosen after stage 1 (same 8 seeds) by the rule: lowest pooled held-out flips among
+# sweep values whose drift freedom stays >= 0.5 in every cell.
+#   lambda: only 0.01 qualifies (0.1 and 0.3 fall to 0.16-0.32 of C's drift).
+#   sigma: 1.0 is lowest overall but lies outside the requested {0.1, 0.25, 0.5};
+#          0.5 is the best inside it. Both are run.
+sigma = [0.5, 1.0]
+dist = 0.01

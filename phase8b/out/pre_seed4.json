@@ -1,0 +1,22 @@
+{
+ "seed": 4,
+ "pre": [
+  {
+   "graph": "hk",
+   "seed": 4,
+   "test_acc": 0.99453125,
+   "replay_acc": 0.99765625,
+   "heldout_margin_median": 1.1022508721846105,
+   "seconds": 27.11889468199979
+  },
+  {
+   "graph": "mesh",
+   "seed": 4,
+   "test_acc": 0.99953125,
+   "replay_acc": 1.0,
+   "heldout_margin_median": 1.2024054658742596,
+   "seconds": 22.77966511400018
+  }
+ ],
+ "seconds_stage1": 1846.207971407
+}

@@ -110,9 +110,10 @@ def conditions(cfg: dict, stage: int) -> dict:
         cb = cfg["combo"]
         if "unset" in (cb["sigma"], cb["dist"]):
             raise SystemExit("set [combo] sigma and dist in config.toml before stage 2")
-        name = f"C+noise+B s={cb['sigma']:g} l={cb['dist']:g}"
-        out = {name: {"m": cfg["base"]["margin"], "hinge": cfg["base"]["lam"],
-                      "dist": cb["dist"], "sigma": cb["sigma"]}}
+        sigmas = cb["sigma"] if isinstance(cb["sigma"], list) else [cb["sigma"]]
+        out = {f"C+noise+B s={sg:g} l={cb['dist']:g}":
+               {"m": cfg["base"]["margin"], "hinge": cfg["base"]["lam"],
+                "dist": cb["dist"], "sigma": sg} for sg in sigmas}
     for v in out.values():
         if v["m"] == "none":
             v["m"] = None

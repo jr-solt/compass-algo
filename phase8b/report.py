@@ -60,7 +60,10 @@ def summarize(d: pd.DataFrame) -> pd.DataFrame:
         r["ok_drift"] = r["drift_free"] >= 0.5
         r["ok_new"] = r["d_new_vs_A"] >= -0.03                    # mean within 3 points
         r["ok_new_strict"] = r["d_new_vs_A"] - r["d_new_vs_A_ci"] >= -0.03  # whole CI
+        # "CIs not overlapping worse": fail only if the whole CI lies below -3 points
+        r["ok_new_ci"] = r["d_new_vs_A"] + r["d_new_vs_A_ci"] >= -0.03
         r["success"] = r["ok_heldout"] and r["ok_drift"] and r["ok_new"]
+        r["success_ci"] = r["ok_heldout"] and r["ok_drift"] and r["ok_new_ci"]
         rows.append(r)
     s = pd.DataFrame(rows)
     order = {c: i for i, c in enumerate(dict.fromkeys(d.condition))}
@@ -71,10 +74,12 @@ def summarize(d: pd.DataFrame) -> pd.DataFrame:
 
 def md_main(s: pd.DataFrame) -> str:
     out = ["| graph | shift | condition | **held-out flip %** | replay flip % | drift (hyp.) "
-           "| drift freedom (× C) | Δnew vs A (pts) | Δheld vs B (pts) | success |",
+           "| drift freedom (× C) | Δnew vs A (pts) | Δheld vs B (pts) "
+           "| success (mean / CI rule) |",
            "|---|---|---|---|---|---|---|---|---|---|"]
     for r in s.itertuples():
-        mark = "**yes**" if r.success else "no"
+        mark = ("**yes**" if r.success else "no") + " / " + (
+            "**yes**" if r.success_ci else "no")
         held = fmt(r.flip_heldout, r.flip_heldout_ci)
         out.append(
             f"| {r.graph} | {r.shift:g} | {r.condition} | **{held}** "
@@ -88,7 +93,8 @@ def md_main(s: pd.DataFrame) -> str:
 
 def md_cost(d: pd.DataFrame) -> str:
     """8a point 5 redone: new-task cost of anchoring, paired vs A, with 95% CIs."""
-    out = ["| condition | hk 0.75 | hk 1.0 | mesh 0.75 | mesh 1.0 | pooled (4 cells × seeds) |",
+    out = ["| condition | hk 0.75 | hk 1.0 | mesh 0.75 | mesh 1.0 "
+           "| pooled (per-seed mean of 4 cells) |",
            "|---|---|---|---|---|---|"]
     for c in dict.fromkeys(d.condition):
         if c == "A":
@@ -98,7 +104,8 @@ def md_cost(d: pd.DataFrame) -> str:
             for sh in (0.75, 1.0):
                 x = d[(d.graph == g) & (d["shift"] == sh) & (d.condition == c)].d_new_vs_A
                 cells.append(fmt(*ci(x), 100, 1) if len(x) else "-")
-        cells.append(fmt(*ci(d[d.condition == c].d_new_vs_A), 100, 1))
+        per_seed = d[d.condition == c].groupby("seed").d_new_vs_A.mean()  # seeds = units
+        cells.append(fmt(*ci(per_seed), 100, 1))
         out.append(f"| {c} | " + " | ".join(cells) + " |")
     return "\n".join(out)
 
@@ -127,8 +134,6 @@ def plot(s: pd.DataFrame, path: Path) -> None:
                         label=names[f] if f not in seen else None)
             seen.add(f)
             tag = r.condition.split(" ", 1)[1] if " " in r.condition else r.condition
-            if r.condition.startswith("C+noise+B"):
-                tag = "σ+λ"
             ax.annotate(tag, (r.drift_free, 100 * r.flip_heldout), xytext=(5, 4),
                         textcoords="offset points", fontsize=7, color=INK2)
         ax.set_title(f"{g}1k, shift {sh:g}", loc="left", fontsize=10, color=INK)
@@ -146,7 +151,8 @@ def plot(s: pd.DataFrame, path: Path) -> None:
     axes[0][0].legend(frameon=False, fontsize=8, loc="upper left")
     fig.text(0.01, 0.005, "Shaded: held-out flips at or below B's (dashed). Dotted: half of C's "
              "drift. Success = shaded and right of dotted. Bars: 95% CI over seeds. A (no anchor, "
-             "~45% held-out flips) is off-scale.", fontsize=7.5, color=INK2)
+             "19-43% held-out flips) is off-scale; new-task cost is in the tables.",
+             fontsize=7.5, color=INK2)
     fig.tight_layout(rect=(0, 0.02, 1, 1))
     fig.savefig(path, dpi=150)
     plt.close(fig)
@@ -156,7 +162,7 @@ def main() -> None:
     d = load()
     s = summarize(d)
     s.to_csv(OUT / "summary.csv", index=False)
-    seeds = sorted(d.seed.unique())
+    seeds = sorted(int(v) for v in d.seed.unique())
     num = d[["nan_steps", "nan_outputs", "near_edge_outputs", "route_ties",
              "stop_ne_voronoi"]].sum()
     text = [f"Seeds: {seeds} (n = {len(seeds)}); mean ± 95% t-CI half-width.\n",
