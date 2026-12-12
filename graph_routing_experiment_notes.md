@@ -1899,3 +1899,35 @@ falsified on this setup. Open: copy not converged (run longer); a learning rule 
 uses geometry *without* interpolation (e.g. sample a co-firing sender's tree
 neighbours = its siblings/children cells) only helps if assemblies are tree-local,
 which is a property of the embedding, not of the task.
+
+## Phase 7d: the 7c winner run long - plateau check (2026-12-12)
+
+Script: experiments/phase7d_long_run.py (results/phase7d_long_run.csv, 2 seeds x 50k
+steps; results/phase7d_plateau_{random,spatial}.csv, copy only, 1 seed x 150k).
+Same task and parameters as 7c.
+
+| step | copy mates (rand / spatial) | copy AUC | random-turnover mates | random AUC | dense K=200 AUC |
+|---|---|---|---|---|---|
+| 10k | 14.1% / 15.9% | 0.680 / 0.673 | 4.3% / 5.2% | 0.608 / 0.608 | 0.630 / 0.619 |
+| 25k | 28.7% / 31.8% | 0.811 / 0.811 | 9.6% / 11.4% | 0.710 / 0.717 | 0.628 / 0.622 |
+| 50k | 44.6% / 48.1% | 0.916 / 0.882 | 17.7% / 20.8% | 0.821 / 0.808 | 0.632 / 0.620 |
+| 100k* | 64.0% / 67.3% | 0.974 / 0.960 | - | - | - |
+| 150k* | 75.5% / 77.6% | 0.987 / 0.973 | - | - | - |
+
+(* single 150k-step run per task; seed sd at 50k <= 0.01 AUC.)
+
+**Findings.**
+1. **Functionally saturated by ~100k steps** (completion AUC 0.96-0.99); structurally
+   still climbing at 150k (76-78% of synapses on assembly mates, out of a possible
+   100% - 20 synapses vs 49 mates). No hard ceiling seen. A saturating-exponential fit
+   to the 25k/50k points predicted a ~64% plateau - wrong; it passed that at 100k.
+2. **Random turnover is not hopeless, just slow**: mates grow ~linearly (~1.7% per 5k
+   steps) by selection alone; AUC 0.82 at 50k. copy reaches the same AUC at ~25k
+   (~2x faster) and has 2.5x the mates at 50k.
+3. **Fixed wiring stays flat** whatever its budget (dense K=200: AUC ~0.63 throughout):
+   the gain is entirely from rewiring.
+4. Spatial vs random assemblies make no material difference to copy - consistent
+   with 7c: the rule never looks at geometry.
+
+**Scale note.** 150k steps = ~750 cue presentations per assembly. Every one of the
+~80 moves per synapse is a single stored-address write on the sender.
