@@ -1,0 +1,46 @@
+# Phase 7k: routing-stable consolidation. All randomness derives from `seed`
+# (override with --seed). Substrates are the Phase 7a graphs, built and embedded
+# (s3d-ada) with 7a's own fixed seed, so the device network never changes.
+
+seed = 0
+graphs = ["hk", "mesh"]          # 7a's hk_graph / mesh_graph, 1,000 devices each
+torch_threads = 4
+
+[step0]
+n_points = 10_000                # random points ("anchored" half + "radial" half)
+n_starts = 5                     # random start devices per point
+anchored_max_dist = 10.0         # anchored: device (+) random direction, dist log-U[0.01, this]
+radial_extra = 2.0               # radial: uniform direction, radius U[0, max_radius + this]
+n_boundary = 10_000              # stress sample on tree-edge bisectors (not the go/no-go)
+max_inconsistent = 0.05          # go/no-go threshold
+
+[data]
+dim = 64
+branching = 4                    # depth-3 tree of clusters -> 4^3 = 64 leaves
+level_scales = [4.0, 2.0, 1.0]   # std of each level's mean offset (per coordinate)
+noise = 0.5                      # within-leaf std (per coordinate)
+train_per_cluster = 200
+test_per_cluster = 100
+
+[model]
+hidden = [128, 128]
+lr = 3e-3
+lr_final = 1e-5                  # cosine decay
+batch = 512
+pre_steps = 6000                 # initial training of f
+init_out_scale = 0.1
+
+[contract]
+# targets = the device's own coordinate (inside its cell by construction);
+# distinct devices for the 64 old + 16 new leaves, drawn from devices with
+# radius <= target_max_radius (inf = all devices)
+target_max_radius = { hk = 7.0, mesh = 7.0 }
+
+[sleep]
+n_new = 16                       # new leaves, each under a random existing level-2 node
+old_shift = [0.5, 0.75, 1.0]     # old leaf means move by old_shift * D, D ~ N(0, level_scales[2]^2 I) fixed per seed
+steps = 3000
+lr = 1e-2
+replay_per_cluster = 20          # replay buffer: pre-shift old inputs, 20 per old leaf
+lam = 0.3                        # anchor weight (B and C); 1.0 tested in the pilot, see RESULTS
+margins = [0.1, 0.5, 1.0]        # C's hinge margin m, hyperbolic units

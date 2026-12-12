@@ -13,6 +13,7 @@ dependencies = [
     "osmnx>=2.0",
     "pyvis>=0.3.2",
     "mpmath>=1.4.1",
+    "torch>=2.15.0",
 ]
 
 [dependency-groups]
@@ -39,3 +40,17 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+# CPU-only torch wheels on Linux/Windows (macOS wheels on PyPI are already CPU/MPS)
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }]
+
+[tool.uv]
+# torch -> sympy pins mpmath<1.4; keep the project's mpmath (Phase 6i) for everyone.
+# sympy is only used by torch.compile's shape logic, which nothing here calls.
+override-dependencies = ["mpmath>=1.4.1"]
