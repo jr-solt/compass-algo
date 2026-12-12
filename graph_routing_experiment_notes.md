@@ -2025,3 +2025,78 @@ Local traffic (7a wiring, p ~ exp(-hops/1.5)), mesh1k hot/mean: k=1 10.7 -> k=2 
 
 **Recommendation.** k = 2 best-of is the sweet spot on meshes: hotspot -40%,
 hops -9%, multicast +5%, state x2. Beyond that it's mostly cost.
+
+## Phase 7g: self-repair - devices fail, nothing is re-embedded (2026-12-12)
+
+Script: experiments/phase7g_self_repair.py (results/phase7g_routing.csv,
+results/phase7g_learning.csv). mesh1k s3d-ada; dead devices are removed, survivors
+keep their coordinates and forward by strict greedy over live neighbours only. A
+spike always stops somewhere (a local minimum); the "right" place is the nearest
+*live* device to its target point (the dead cell absorbed by its neighbours).
+
+**Part A - routing alone breaks fast** (random wiring, K = 20, 3 reps each):
+
+| failure | correct delivery | ...to a live target | wrong live device | no path |
+|---|---|---|---|---|
+| none | 100% | 100% | 0 | 0 |
+| random 5% | 61% | 62% | 39% | 0 |
+| random 10% | 43% | 44% | 56% | 0.8% |
+| random 20% | 20% | 21% | 79% | 1.6% |
+| random 30% | 9% | 10% | 85% | 5.6% |
+| region 10% (one physical patch) | 30% | 31% | 70% | 0 |
+| root 5% (devices nearest the tree root) | 30% | 30% | 70% | 0.3% |
+
+Synapses to *live* targets fail almost as often as those to dead ones: a hole in
+the spanning tree creates local minima for routes passing anywhere near it, and
+the tree root region is the worst place for a hole. Greedy tree embeddings are
+brittle to churn - consistent with their guarantee resting on the spanning tree.
+
+**Part B - learning heals anyway.** Spatial assemblies, copy rule, 7e timing
+(window 16), 30k steps of training, then failure, then 20k steps under:
+copy (keep learning), frozen, oracle (copy + perfect instant re-routing to the
+absorbed-Voronoi owner), none (no failure: continued training alone). AUC uses fixed
+cues over all surviving assemblies (a 50-group random sample had ~0.03 eval noise;
+fixed before the final run).
+
+| failure | right after | +20k copy | +20k oracle | +20k none | frozen |
+|---|---|---|---|---|---|
+| random 10% | 0.823 | 0.897 | 0.895 | 0.900 | 0.823 |
+| random 30% | 0.797 | 0.877 | 0.889 | 0.900 | 0.797 |
+| region 10% | 0.832 | 0.900 | 0.901 | 0.900 | 0.832 |
+| root 5% | 0.838 | 0.903 | 0.901 | 0.900 | 0.838 |
+
+(pre-failure 0.837; assemblies surviving: 195 / 170 / 183 / 188 of 200)
+
+Why it heals: misdelivery hits the wrong synapses. Right after failure, of
+synapses whose target is alive:
+
+| failure | learned (mate) synapses misdelivered | other synapses misdelivered |
+|---|---|---|
+| random 10% | 0.6% | 55% |
+| random 30% | 2.7% | 90% |
+| region 10% | 0.2% | 68% |
+| root 5% | 0.2% | 68% |
+
+Learned synapses average ~1 hop (0.93-0.98), so the routes that carry the learned
+function rarely cross a hole. The long, mostly useless synapses get scrambled, and
+those are exactly what the copy rule prunes and rewires anyway.
+
+**Findings.**
+1. **No-re-embedding self-repair works in the local regime**: copy-rule recovery tracks
+   the no-failure control within 0.003 AUC at <= 10% failures (any pattern, root
+   included) and within 0.023 at 30% random. Perfect re-routing (oracle) buys at most
+   0.012 over plain greedy - routing repair is nearly worthless here.
+2. **Routing itself is not self-healing**: 5% random failures misdeliver ~40% of all
+   synapses. Anything that needs *long* synapses (scattered correlations, 7e) would not
+   heal without re-embedding.
+3. **Learning, not geometry, does the repair**; frozen networks keep their post-failure
+   deficit forever.
+4. Caveat: only the spatial-assembly regime tested; long-range-wiring recovery is
+   implied to fail by Part A but not measured. Single seed per case.
+
+**Honest summary of the 7a-7g arc.** What's distinctive vs SpiNNaker (which already
+has the copy rule as "last neuron" partner selection, Bogdan et al. 2018): runtime
+any-to-any rewiring with no routing state on an irregular network, and graceful
+degradation under device loss *for locally wired networks* without rebuilding
+anything. The regime is narrow and specific: sensor-style networks whose
+correlations are physically local.
