@@ -1,0 +1,145 @@
+{
+ "seed": 3,
+ "graphs": [
+  {
+   "graph": "hk",
+   "seed": 3,
+   "max_radius": 12.175543420323446,
+   "tree_depth": 5,
+   "root": 2,
+   "step0": {
+    "exact_reached_all": 1.0,
+    "exact_hops_mean": 4.5641,
+    "stop_ties": 0,
+    "exact_ties": 0,
+    "choice_ties": 5
+   },
+   "contract": {
+    "K": 3,
+    "chain_len_hist": [
+     1,
+     114,
+     754,
+     131
+    ],
+    "edges_over_R": 0,
+    "addr_radius_max": 5.984066595092877,
+    "frames_seconds": 0.6643901210009062
+   },
+   "oracle": {
+    "reached": 1.0,
+    "levels_hit": 1.0,
+    "global_greedy_reached": 1.0,
+    "hops_chain_mean": 4.6216,
+    "hops_global_mean": 4.56,
+    "stretch_chain_vs_sp": 1.1166984986582211,
+    "stretch_global_vs_sp": 1.1024345429490123,
+    "comp_err_max": 2.516897003894762e-11,
+    "comp_err_p99": 7.809265507835132e-12,
+    "lorentz_dev_max": 5.0249582270429265e-11,
+    "max_hops_per_route": 9,
+    "orc_stop_ties": 0,
+    "orc_choice_ties": 206
+   },
+   "baseline_seconds": 19.3567479379999,
+   "chain_seconds": 21.35634591300004,
+   "encoders": {
+    "chain_acc": 0.9990625,
+    "base_acc": 0.56734375,
+    "chain_reachable": 1.0,
+    "base_reachable": 0.53125,
+    "chain_reachable_50": 1.0,
+    "base_reachable_50": 0.578125,
+    "chain_acc_shallow": 0.9994444444444445,
+    "chain_acc_deep": 0.9989130434782608,
+    "base_acc_shallow": 0.9677777777777777,
+    "base_acc_deep": 0.4106521739130435,
+    "shallow_devices": 18,
+    "deep_devices": 46,
+    "nan_steps": 0,
+    "nan_outputs": 0,
+    "addr_radius_max": 5.981076495494371
+   },
+   "route_check": {
+    "n": 5000,
+    "stop_eq_owner_chain": 1.0,
+    "levels_eq": 1.0,
+    "stop_ties": 0,
+    "choice_ties": 0
+   },
+   "seconds": 146.9232537729995
+  },
+  {
+   "graph": "mesh",
+   "seed": 3,
+   "max_radius": 27.110978754315585,
+   "tree_depth": 18,
+   "root": 549,
+   "step0": {
+    "exact_reached_all": 1.0,
+    "exact_hops_mean": 16.0845,
+    "stop_ties": 0,
+    "exact_ties": 0,
+    "choice_ties": 35
+   },
+   "contract": {
+    "K": 6,
+    "chain_len_hist": [
+     1,
+     63,
+     224,
+     325,
+     283,
+     97,
+     7
+    ],
+    "edges_over_R": 0,
+    "addr_radius_max": 5.984284014543707,
+    "frames_seconds": 1.580143314000452
+   },
+   "oracle": {
+    "reached": 1.0,
+    "levels_hit": 1.0,
+    "global_greedy_reached": 1.0,
+    "hops_chain_mean": 17.5982,
+    "hops_global_mean": 16.0821,
+    "stretch_chain_vs_sp": 1.3778077233447457,
+    "stretch_global_vs_sp": 1.2599675647725226,
+    "comp_err_max": 2.7458417834874124e-11,
+    "comp_err_p99": 7.934472814408188e-12,
+    "lorentz_dev_max": 5.490763399808644e-11,
+    "max_hops_per_route": 37,
+    "orc_stop_ties": 0,
+    "orc_choice_ties": 823
+   },
+   "baseline_seconds": 15.402122407999741,
+   "chain_seconds": 21.846256945000277,
+   "encoders": {
+    "chain_acc": 0.97,
+    "base_acc": 0.1615625,
+    "chain_reachable": 0.96875,
+    "base_reachable": 0.15625,
+    "chain_reachable_50": 0.984375,
+    "base_reachable_50": 0.15625,
+    "chain_acc_shallow": 0.995,
+    "chain_acc_deep": 0.9683333333333334,
+    "base_acc_shallow": 0.985,
+    "base_acc_deep": 0.10666666666666667,
+    "shallow_devices": 4,
+    "deep_devices": 60,
+    "nan_steps": 0,
+    "nan_outputs": 0,
+    "addr_radius_max": 6.106852283255411
+   },
+   "route_check": {
+    "n": 5000,
+    "stop_eq_owner_chain": 1.0,
+    "levels_eq": 1.0,
+    "stop_ties": 0,
+    "choice_ties": 0
+   },
+   "seconds": 193.75786297500053
+  }
+ ],
+ "seconds": 341.1340090550002
+}

@@ -1,0 +1,121 @@
+graph,seed,shift,condition,set,level,kind,n,flip,drift
+hk,0,1.0,A,replay,1,waypoint,1280,0.06171875,1.4998582880876845
+hk,0,1.0,A,heldout,1,waypoint,6400,0.06984375,1.5239141711141182
+hk,0,1.0,A,replay,2,waypoint,1100,0.14909090909090908,1.0156907475110257
+hk,0,1.0,A,replay,2,stop,180,0.005555555555555556,0.31019270540542687
+hk,0,1.0,A,heldout,2,waypoint,5500,0.15745454545454546,1.0530794928712424
+hk,0,1.0,A,heldout,2,stop,900,0.0077777777777777776,0.2976404837091344
+hk,0,1.0,A,replay,3,waypoint,260,0.19230769230769232,0.6834227062342757
+hk,0,1.0,A,replay,3,stop,1020,0.00196078431372549,0.14801502044514042
+hk,0,1.0,A,heldout,3,waypoint,1300,0.17615384615384616,0.7071800159743591
+hk,0,1.0,A,heldout,3,stop,5100,0.000392156862745098,0.1538388912497824
+hk,0,1.0,C+noise uniform,replay,1,waypoint,1280,0.0,0.646921708842852
+hk,0,1.0,C+noise uniform,heldout,1,waypoint,6400,0.0015625,0.6713765912130585
+hk,0,1.0,C+noise uniform,replay,2,waypoint,1100,0.0,0.45186421227010565
+hk,0,1.0,C+noise uniform,replay,2,stop,180,0.0,0.1805985294394263
+hk,0,1.0,C+noise uniform,heldout,2,waypoint,5500,0.002,0.46911193732441503
+hk,0,1.0,C+noise uniform,heldout,2,stop,900,0.0,0.19752048382605514
+hk,0,1.0,C+noise uniform,replay,3,waypoint,260,0.0,0.2650763263305678
+hk,0,1.0,C+noise uniform,replay,3,stop,1020,0.0,0.07494671618064404
+hk,0,1.0,C+noise uniform,heldout,3,waypoint,1300,0.0015384615384615385,0.25949537103731996
+hk,0,1.0,C+noise uniform,heldout,3,stop,5100,0.0,0.07766288711435243
+hk,0,1.0,C+noise shallow,replay,1,waypoint,1280,0.0,0.6116496249209524
+hk,0,1.0,C+noise shallow,heldout,1,waypoint,6400,0.00046875,0.6387865336961195
+hk,0,1.0,C+noise shallow,replay,2,waypoint,1100,0.0,0.4137985479595869
+hk,0,1.0,C+noise shallow,replay,2,stop,180,0.0,0.17675901872265337
+hk,0,1.0,C+noise shallow,heldout,2,waypoint,5500,0.0023636363636363638,0.4372946732784906
+hk,0,1.0,C+noise shallow,heldout,2,stop,900,0.0,0.17774483589787057
+hk,0,1.0,C+noise shallow,replay,3,waypoint,260,0.0,0.2771822494715138
+hk,0,1.0,C+noise shallow,replay,3,stop,1020,0.0,0.08870507584749915
+hk,0,1.0,C+noise shallow,heldout,3,waypoint,1300,0.003076923076923077,0.27177955033627654
+hk,0,1.0,C+noise shallow,heldout,3,stop,5100,0.0,0.09023856463001151
+hk,0,1.0,C+noise deep,replay,1,waypoint,1280,0.0,0.7139419222297643
+hk,0,1.0,C+noise deep,heldout,1,waypoint,6400,0.003125,0.7433446902167168
+hk,0,1.0,C+noise deep,replay,2,waypoint,1100,0.0,0.4862583023548115
+hk,0,1.0,C+noise deep,replay,2,stop,180,0.0,0.1585271246349095
+hk,0,1.0,C+noise deep,heldout,2,waypoint,5500,0.002909090909090909,0.5061313134232401
+hk,0,1.0,C+noise deep,heldout,2,stop,900,0.0,0.1637600085633079
+hk,0,1.0,C+noise deep,replay,3,waypoint,260,0.0,0.2520264813752231
+hk,0,1.0,C+noise deep,replay,3,stop,1020,0.0,0.09424198302159903
+hk,0,1.0,C+noise deep,heldout,3,waypoint,1300,0.0015384615384615385,0.26195435618566
+hk,0,1.0,C+noise deep,heldout,3,stop,5100,0.0,0.09849081694233082
+mesh,0,1.0,A,replay,1,waypoint,1280,0.44296875,1.9180190035688205
+mesh,0,1.0,A,heldout,1,waypoint,6400,0.44453125,1.9138944940883698
+mesh,0,1.0,A,replay,2,waypoint,1100,0.4254545454545455,1.8489801037728777
+mesh,0,1.0,A,replay,2,stop,180,0.11666666666666667,0.7879783776542878
+mesh,0,1.0,A,heldout,2,waypoint,5500,0.4149090909090909,1.8362551979457817
+mesh,0,1.0,A,heldout,2,stop,900,0.1388888888888889,0.7621040057695551
+mesh,0,1.0,A,replay,3,waypoint,880,0.42613636363636365,1.6496856077247788
+mesh,0,1.0,A,replay,3,stop,400,0.095,0.40511633692386906
+mesh,0,1.0,A,heldout,3,waypoint,4400,0.43931818181818183,1.6233199828649532
+mesh,0,1.0,A,heldout,3,stop,2000,0.0955,0.4229657270042823
+mesh,0,1.0,A,replay,4,waypoint,500,0.246,0.9058591702870262
+mesh,0,1.0,A,replay,4,stop,780,0.04230769230769231,0.30824560544972657
+mesh,0,1.0,A,heldout,4,waypoint,2500,0.2084,0.8651889335798236
+mesh,0,1.0,A,heldout,4,stop,3900,0.040769230769230766,0.31656455132239003
+mesh,0,1.0,A,replay,5,waypoint,80,0.0125,0.29432028834154317
+mesh,0,1.0,A,replay,5,stop,1200,0.0,0.12933934737659816
+mesh,0,1.0,A,heldout,5,waypoint,400,0.02,0.2880470709010353
+mesh,0,1.0,A,heldout,5,stop,6000,0.0003333333333333333,0.12941275313046452
+mesh,0,1.0,A,replay,6,stop,1280,0.0,0.006745656791063018
+mesh,0,1.0,A,heldout,6,stop,6400,0.0,0.006723047451012452
+mesh,0,1.0,C+noise uniform,replay,1,waypoint,1280,0.0015625,0.52963244521473
+mesh,0,1.0,C+noise uniform,heldout,1,waypoint,6400,0.01515625,0.5494118970196226
+mesh,0,1.0,C+noise uniform,replay,2,waypoint,1100,0.0018181818181818182,0.3943863263623733
+mesh,0,1.0,C+noise uniform,replay,2,stop,180,0.005555555555555556,0.21285684940941862
+mesh,0,1.0,C+noise uniform,heldout,2,waypoint,5500,0.006,0.40438512407034083
+mesh,0,1.0,C+noise uniform,heldout,2,stop,900,0.0011111111111111111,0.21659634101300806
+mesh,0,1.0,C+noise uniform,replay,3,waypoint,880,0.0011363636363636363,0.38327031702946035
+mesh,0,1.0,C+noise uniform,replay,3,stop,400,0.0,0.18929112716208124
+mesh,0,1.0,C+noise uniform,heldout,3,waypoint,4400,0.005454545454545455,0.39525336929685956
+mesh,0,1.0,C+noise uniform,heldout,3,stop,2000,0.002,0.18847366050669423
+mesh,0,1.0,C+noise uniform,replay,4,waypoint,500,0.002,0.205726174798315
+mesh,0,1.0,C+noise uniform,replay,4,stop,780,0.0,0.08862666114515809
+mesh,0,1.0,C+noise uniform,heldout,4,waypoint,2500,0.0012,0.20794076485695795
+mesh,0,1.0,C+noise uniform,heldout,4,stop,3900,0.0,0.0924611622612291
+mesh,0,1.0,C+noise uniform,replay,5,waypoint,80,0.0,0.06366368220338499
+mesh,0,1.0,C+noise uniform,replay,5,stop,1200,0.0,0.05089437811794563
+mesh,0,1.0,C+noise uniform,heldout,5,waypoint,400,0.0025,0.06907472184563877
+mesh,0,1.0,C+noise uniform,heldout,5,stop,6000,0.0,0.05205488956020054
+mesh,0,1.0,C+noise uniform,replay,6,stop,1280,0.0,0.0022303277040833227
+mesh,0,1.0,C+noise uniform,heldout,6,stop,6400,0.0,0.0022917581609080196
+mesh,0,1.0,C+noise shallow,replay,1,waypoint,1280,0.00234375,0.6005824563445046
+mesh,0,1.0,C+noise shallow,heldout,1,waypoint,6400,0.0090625,0.6153198373587323
+mesh,0,1.0,C+noise shallow,replay,2,waypoint,1100,0.0027272727272727275,0.3815125167596962
+mesh,0,1.0,C+noise shallow,replay,2,stop,180,0.0,0.21580789993624055
+mesh,0,1.0,C+noise shallow,heldout,2,waypoint,5500,0.0036363636363636364,0.3953075046921807
+mesh,0,1.0,C+noise shallow,heldout,2,stop,900,0.0022222222222222222,0.22254753706208946
+mesh,0,1.0,C+noise shallow,replay,3,waypoint,880,0.0022727272727272726,0.3366395976898788
+mesh,0,1.0,C+noise shallow,replay,3,stop,400,0.0,0.20020225922790597
+mesh,0,1.0,C+noise shallow,heldout,3,waypoint,4400,0.008181818181818182,0.35768511770994327
+mesh,0,1.0,C+noise shallow,heldout,3,stop,2000,0.0,0.20349446404332847
+mesh,0,1.0,C+noise shallow,replay,4,waypoint,500,0.002,0.2734176544982017
+mesh,0,1.0,C+noise shallow,replay,4,stop,780,0.0,0.10523004738664908
+mesh,0,1.0,C+noise shallow,heldout,4,waypoint,2500,0.0016,0.2872242628912513
+mesh,0,1.0,C+noise shallow,heldout,4,stop,3900,0.0,0.10936021918286254
+mesh,0,1.0,C+noise shallow,replay,5,waypoint,80,0.0,0.04206831012902844
+mesh,0,1.0,C+noise shallow,replay,5,stop,1200,0.0,0.05939845425092571
+mesh,0,1.0,C+noise shallow,heldout,5,waypoint,400,0.0,0.05016862221400475
+mesh,0,1.0,C+noise shallow,heldout,5,stop,6000,0.0,0.06039072778530923
+mesh,0,1.0,C+noise shallow,replay,6,stop,1280,0.0,0.0025476586735811027
+mesh,0,1.0,C+noise shallow,heldout,6,stop,6400,0.0,0.0026483356501518143
+mesh,0,1.0,C+noise deep,replay,1,waypoint,1280,0.0140625,0.5768891795836584
+mesh,0,1.0,C+noise deep,heldout,1,waypoint,6400,0.031875,0.6116235255155896
+mesh,0,1.0,C+noise deep,replay,2,waypoint,1100,0.0018181818181818182,0.41312195724183975
+mesh,0,1.0,C+noise deep,replay,2,stop,180,0.0,0.2986966007874702
+mesh,0,1.0,C+noise deep,heldout,2,waypoint,5500,0.011636363636363636,0.44252278604974515
+mesh,0,1.0,C+noise deep,heldout,2,stop,900,0.0022222222222222222,0.31195216154985106
+mesh,0,1.0,C+noise deep,replay,3,waypoint,880,0.0011363636363636363,0.36552570700565223
+mesh,0,1.0,C+noise deep,replay,3,stop,400,0.0,0.20883564211289068
+mesh,0,1.0,C+noise deep,heldout,3,waypoint,4400,0.005681818181818182,0.38057031063410285
+mesh,0,1.0,C+noise deep,heldout,3,stop,2000,0.001,0.21682993145091978
+mesh,0,1.0,C+noise deep,replay,4,waypoint,500,0.002,0.24267653359180838
+mesh,0,1.0,C+noise deep,replay,4,stop,780,0.0,0.09859322641530234
+mesh,0,1.0,C+noise deep,heldout,4,waypoint,2500,0.002,0.24737808429578437
+mesh,0,1.0,C+noise deep,heldout,4,stop,3900,0.0,0.10117990451071004
+mesh,0,1.0,C+noise deep,replay,5,waypoint,80,0.0,0.09304478177302132
+mesh,0,1.0,C+noise deep,replay,5,stop,1200,0.0,0.06348641586462644
+mesh,0,1.0,C+noise deep,heldout,5,waypoint,400,0.0,0.0865708709274997
+mesh,0,1.0,C+noise deep,heldout,5,stop,6000,0.0,0.06436234276299445
+mesh,0,1.0,C+noise deep,replay,6,stop,1280,0.0,0.0026490179305354343
+mesh,0,1.0,C+noise deep,heldout,6,stop,6400,0.0,0.002729453816472598
