@@ -18,6 +18,6 @@ results/
 # OSMnx HTTP cache
 cache/
 
-# Phase 7k bulky per-input outputs (regenerate with phase7k/run.py)
-phase7k/out/*.csv.gz
-phase7k/out/*.png
+# Phase 8a bulky per-input outputs (regenerate with phase8a/run.py)
+phase8a/out/*.csv.gz
+phase8a/out/*.png

@@ -1,7 +1,7 @@
-"""Pool phase7k/out/ runs across seeds: summary tables (markdown) + the flip plot.
+"""Pool phase8a/out/ runs across seeds: summary tables (markdown) + the flip plot.
 
-Run after one or more `run.py --seed N`:  uv run python phase7k/report.py
-Writes phase7k/out/summary_tables.md and phase7k/flip_vs_margin.png.
+Run after one or more `run.py --seed N`:  uv run python phase8a/report.py
+Writes phase8a/out/summary_tables.md and phase8a/flip_vs_margin.png.
 """
 
 from __future__ import annotations

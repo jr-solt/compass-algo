@@ -2269,11 +2269,81 @@ slowly), quantize prototype deltas, or drop weight sharing for per-region
 dictionaries; replace the single tree with two embeddings/roots (7f) so one dead
 ancestor cannot cut off a subtree even without repair.
 
-## Phase 7k: routing-stable consolidation - anchoring addresses through "sleep" (2026-12-12)
+## Phase 7k: sync Dodger's shared dictionaries rarely - traffic down ~18x, no loss (2026-12-12)
 
-Code, config and full write-up: `phase7k/` (`run.py`, `config.toml`, `RESULTS.md`).
-Named 7k because 7b is the Delaunay check. Parts of the overlay send *addresses*; a
-device owns its Voronoi cell. Step 0 (go): greedy stops are start-independent on
+Script: experiments/phase7k_dodger_sync.py (results/phase7k_sync.csv,
+results/phase7k_cost.csv; original-control and failed-merge runs kept as
+results/phase7k_original_N1_s*.csv, results/phase7k_summerge_N10_s*.csv).
+Follow-up to 7j finding 3 (98% of traffic = keeping patch types, object prototypes
+and shift kernels identical on all 196 devices every frame).
+
+**Design.** All devices match against the *published* dictionaries; matches are
+accumulated per type and merged every N frames. New types are still published
+immediately (rare one-row broadcasts). Learning from scratch, Dodger's protocol
+(100k steps, score = food caught - foe hit rate over 80k-100k), 2 seeds.
+
+**First attempt failed - merge rule matters.** Summing the per-frame updates
+(each computed against the same stale row) overshoots: a type matched in 30 places
+moves 0.6 of the way per frame, 6x past its target over 10 frames. With N = 10 the
+agent lost all discrimination (score 0.004 / 0.037, catching ~80% of foes). That
+version at N = 1 is the original exactly up to rounding (all learned matrices agree
+to 1e-12 until a 1e-12 move-score tie flips one decision), so its N = 1 runs serve as
+the original reference.
+
+**Count-based merge (decentralisable: only sums and counts travel).** Per type, the
+window's matched vectors are summed and counted; the prototype moves toward their
+mean by 1 - (1 - lr)^count (each match one EMA step), then is renormalised. Shift
+kernels likewise per (move, type) with the co-firing estimate. Updates are captured
+exactly from the original code's np.add.at calls (an ndarray subclass logs them), so
+nothing else in the brain changes.
+
+| dictionaries synced | score (s0 / s1) | mean | foe hits | food caught |
+|---|---|---|---|---|
+| original: every frame, per-frame sum | 0.714 / 0.762 | 0.738 | - | - |
+| every frame, count merge | 0.773 / 0.763 | 0.768 | 7.9% | 84.7% |
+| every 100 frames | 0.747 / 0.756 | 0.752 | 10.1% | 85.3% |
+| every 1000 frames | 0.788 / 0.743 | 0.766 | 5.2% | 81.8% |
+| every 1000 frames, 8-bit, lookahead every 1000 | 0.788 / 0.744 | 0.766 | 4.8% | 81.4% |
+
+Traffic (bits per frame, measured on 3,000 frames of a trained agent, same sheet as
+7j; the union of types changed in a window grows with N, so savings are sublinear):
+
+| sync every | 32-bit | 8-bit |
+|---|---|---|
+| 1 | 12.1 Mbit | - |
+| 10 | 7.5 | 2.0 |
+| 100 | 3.5 | 0.91 |
+| 1000 | 0.64 | 0.17 |
+
+Total per frame, cheapest setting: dictionary sync 0.17 + lookahead refresh 0.48
+(4.8 at every 100 frames, now every 1000) + neighbour geocasts and tree sums 0.31 =
+**~0.96 Mbit/frame, down from ~17.3 (~18x)**, at no measurable cost in score.
+
+**Findings.**
+1. **The shared dictionaries don't need to be in sync**: merging once every 1,000
+   frames (and refreshing the lookahead every 1,000) scores the same as every frame
+   (0.766 vs 0.768; seed spread +/-0.02). Prototypes change slowly once grown; what
+   decisions need each frame is the per-position value and opacity, which are local.
+2. **How updates are merged matters more than how often**: summing stale deltas
+   breaks learning at N = 10; a count-based EMA merge is fine at N = 1000.
+3. **Remaining floor ~0.3 Mbit/frame** is the per-frame neighbour messages (object
+   windows, shift co-firing) and tree sums - the brain's actual per-frame thinking.
+   Plus 0.48 of lookahead refresh, which 8-bit values (untested) would cut ~4x. At
+   802.15.4 rates (~250 kbit/s) that is still ~1-4 s per frame; at BLE 2M / Wi-Fi rates
+   it is real-time-capable.
+4. Both dictionary caps (200 patch, 300 object types) are reached in every run, so
+   sparse sync doesn't change how many types grow.
+
+## Phase 8: routing-stable consolidation
+
+New series. Parts of the neural overlay talk by sending *addresses* (points in H^3);
+each device owns the region where greedy routing stops at it. Phase 8 asks whether a
+part can be retrained ("sleep") without moving old inputs across region boundaries.
+
+### Phase 8a: anchoring addresses through "sleep" (2026-12-12)
+
+Code, config and full write-up: `phase8a/` (`run.py`, `config.toml`, `RESULTS.md`).
+A device owns its Voronoi cell. Step 0 (go): greedy stops are start-independent on
 100% of 30k random points per graph (hk1k, mesh1k). The only exceptions are float64
 ties exactly on a boundary. Step 1: an MLP R^64 -> H^3 reaches 98-100% routing
 accuracy, but only for target cells at radius <= 7. Deeper cells need ~e^-r output

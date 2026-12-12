@@ -1,4 +1,4 @@
-# Phase 7k: routing-stable consolidation (2026-12-12)
+# Phase 8a: routing-stable consolidation (2026-12-12)
 
 **Hypothesis.** Parts of a neural overlay talk by sending addresses (points in H^3),
 and each device owns the region of points where greedy routing stops at it. If a part
@@ -8,14 +8,14 @@ inputs routing to the same devices.
 
 **Setup.** Both 7a substrates (`hk` = Holme-Kim 1k, max radius 12.2; `mesh` = 2D
 random geometric 1k, max radius 27.1), embedded with s3d-ada (3D Poincaré ball) and
-routed with 7a's strict-greedy rule. Nothing in 7a was changed: `phase7k/run.py`
+routed with 7a's strict-greedy rule. Nothing in 7a was changed: `phase8a/run.py`
 imports `Net`, the graph builders and 7b's bisector sampler. Its batched router is
 asserted equal to `Net.next_hop` on 200 points per graph. The part f is an MLP
 64 → 128 → 128 → 3 (tanh), float64, written in torch. Its output v is mapped into the
 ball by exp_0 (y = tanh|v| v/|v|), and it is trained with Adam on the hyperbolic
 distance to the target. Results are over 3 seeds (0, 1, 2). Runtime is 440 s per seed
 for both graphs on a 4-core CPU.
-Reproduce with `uv run python phase7k/run.py --seed N`, then `uv run python phase7k/report.py`.
+Reproduce with `uv run python phase8a/run.py --seed N`, then `uv run python phase8a/report.py`.
 The full tables are in `out/summary_tables.md`.
 
 Choices made along the way (they matter for interpreting the results):

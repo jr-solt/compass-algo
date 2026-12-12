@@ -1,4 +1,4 @@
-"""Phase 7k: routing-stable consolidation.
+"""Phase 8a: routing-stable consolidation.
 
 Hypothesis (user, 2026-12-12). Parts of a neural overlay talk by sending ADDRESSES
 (points in hyperbolic space), not activation vectors. Each device owns the region of
@@ -18,8 +18,8 @@ Step 1  contract: hierarchical Gaussian mixture in R^64 (64 leaves), each leaf m
 Step 2  sleep: 16 new leaves + old means shifted; conditions A (no anchor),
         B (distance anchor on a replay buffer), C (region hinge, margin sweep).
 
-Run:     uv run python phase7k/run.py [--config phase7k/config.toml] [--seed N]
-Outputs: phase7k/out/ (CSV + JSON) and phase7k/flip_vs_margin.png
+Run:     uv run python phase8a/run.py [--config phase8a/config.toml] [--seed N]
+Outputs: phase8a/out/ (CSV + JSON) and phase8a/flip_vs_margin.png
 """
 
 from __future__ import annotations

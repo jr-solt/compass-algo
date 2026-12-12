@@ -1,4 +1,4 @@
-# Phase 7k: routing-stable consolidation. All randomness derives from `seed`
+# Phase 8a: routing-stable consolidation. All randomness derives from `seed`
 # (override with --seed). Substrates are the Phase 7a graphs, built and embedded
 # (s3d-ada) with 7a's own fixed seed, so the device network never changes.
 
