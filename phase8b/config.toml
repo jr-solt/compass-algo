@@ -1,0 +1,35 @@
+# Phase 8b: closing the protection gap. The substrate, data, contract and encoder
+# are Phase 8a's, unchanged (read from ../phase8a/config.toml); only the sleep
+# conditions below are new. All randomness derives from the seed (--seed).
+
+seeds = [0, 1, 2, 3, 4, 5, 6, 7]
+graphs = ["hk", "mesh"]
+shifts = [0.75, 1.0]             # 8a's shifts where A flips > 10%
+torch_threads = 1                # seeds run as parallel processes (see RESULTS)
+
+[base]
+lam = 0.3                        # 8a's anchor weight for B (distance) and C (hinge)
+margin = 0.1                     # C's hinge margin m: 8a's best new-task cost, worst held-out
+leaf_std = 0.5                   # within-leaf std of the inputs (8a data.noise): sigma unit
+
+# Each condition: hinge margin (or none), hinge weight, distance weight,
+# jitter sigma as a fraction of leaf_std (0 = none).
+[conditions]
+"A"               = { m = "none", hinge = 0.0, dist = 0.0, sigma = 0.0 }
+"B"               = { m = "none", hinge = 0.0, dist = 0.3, sigma = 0.0 }
+"C"               = { m = 0.1, hinge = 0.3, dist = 0.0, sigma = 0.0 }
+"C m=0.5"         = { m = 0.5, hinge = 0.3, dist = 0.0, sigma = 0.0 }
+"C m=1"           = { m = 1.0, hinge = 0.3, dist = 0.0, sigma = 0.0 }
+"C+noise s=0.1"   = { m = 0.1, hinge = 0.3, dist = 0.0, sigma = 0.1 }
+"C+noise s=0.25"  = { m = 0.1, hinge = 0.3, dist = 0.0, sigma = 0.25 }
+"C+noise s=0.5"   = { m = 0.1, hinge = 0.3, dist = 0.0, sigma = 0.5 }
+"C+noise s=1"     = { m = 0.1, hinge = 0.3, dist = 0.0, sigma = 1.0 }   # extension beyond the asked sweep
+"C+B l=0.01"      = { m = 0.1, hinge = 0.3, dist = 0.01, sigma = 0.0 }
+"C+B l=0.1"       = { m = 0.1, hinge = 0.3, dist = 0.1, sigma = 0.0 }
+"C+B l=0.3"       = { m = 0.1, hinge = 0.3, dist = 0.3, sigma = 0.0 }
+
+# Stage 2: the best sigma with the best lambda, chosen from stage 1 by the rule in
+# RESULTS.md and filled in here before running `run.py --stage 2`.
+[combo]
+sigma = "unset"
+dist = "unset"
