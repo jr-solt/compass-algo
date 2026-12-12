@@ -2125,7 +2125,7 @@ Smallest lossless encoding and its cost:
 
 **Findings.**
 1. **Bits per coordinate scale with depth.** Fixed-point with b bits per axis starts
-   failing at targets of radius ~0.55b-0.6b (b = 24: from r 10.4; 32: 16.4; 40: 23.3;
+   failing at targets of radius ~0.45b-0.6b (b = 24: from r 10.4; 32: 16.4; 40: 23.3;
    44: 26.0), as expected: a Poincare coordinate at radius r needs ~r/ln 2 bits to
    resolve 1 - |x| ~ e^-r, plus a few for the sub-cell offset. float32 fails on the
    mesh (from r 12.2) and is fine on shallow hk1k.
