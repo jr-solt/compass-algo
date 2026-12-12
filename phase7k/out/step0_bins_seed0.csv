@@ -1,0 +1,25 @@
+sample,bin,points,inconsistent,not_at_owner,graph
+anchored,"[1e-06, 0.001)",2,0.0,0.0,hk
+anchored,"[0.001, 0.1)",133,0.0,0.0,hk
+anchored,"[0.1, 1.0)",1700,0.0,0.0,hk
+anchored,"[1.0, inf)",3165,0.0,0.0,hk
+boundary,"[0.0, 1e-09)",9056,0.00011042402826855202,0.00022084805653710404,hk
+boundary,"[1e-09, 1e-06)",944,0.0,0.0,hk
+radial,"[1e-06, 0.001)",2,0.0,0.0,hk
+radial,"[0.001, 0.1)",482,0.0,0.0,hk
+radial,"[0.1, 1.0)",3194,0.0,0.0,hk
+radial,"[1.0, inf)",1322,0.0,0.0,hk
+anchored,"[1e-06, 0.001)",4,0.0,0.0,mesh
+anchored,"[0.001, 0.1)",262,0.0,0.0,mesh
+anchored,"[0.1, 1.0)",1991,0.0,0.0,mesh
+anchored,"[1.0, inf)",2743,0.0,0.0,mesh
+boundary,"[0.0, 1e-09)",2610,0.0015325670498084198,0.0019157088122605526,mesh
+boundary,"[1e-09, 1e-06)",2192,0.0,0.0,mesh
+boundary,"[1e-06, 0.001)",2603,0.0,0.0,mesh
+boundary,"[0.001, 0.1)",1434,0.0,0.0,mesh
+boundary,"[0.1, 1.0)",924,0.0,0.0,mesh
+boundary,"[1.0, inf)",60,0.0,0.0,mesh
+radial,"[1e-06, 0.001)",5,0.0,0.0,mesh
+radial,"[0.001, 0.1)",789,0.0,0.0,mesh
+radial,"[0.1, 1.0)",3545,0.0,0.0,mesh
+radial,"[1.0, inf)",661,0.0,0.0,mesh

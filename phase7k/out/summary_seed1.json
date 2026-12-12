@@ -1,0 +1,218 @@
+{
+ "seed": 1,
+ "config": {
+  "seed": 0,
+  "graphs": [
+   "hk",
+   "mesh"
+  ],
+  "torch_threads": 4,
+  "step0": {
+   "n_points": 10000,
+   "n_starts": 5,
+   "anchored_max_dist": 10.0,
+   "radial_extra": 2.0,
+   "n_boundary": 10000,
+   "max_inconsistent": 0.05
+  },
+  "data": {
+   "dim": 64,
+   "branching": 4,
+   "level_scales": [
+    4.0,
+    2.0,
+    1.0
+   ],
+   "noise": 0.5,
+   "train_per_cluster": 200,
+   "test_per_cluster": 100
+  },
+  "model": {
+   "hidden": [
+    128,
+    128
+   ],
+   "lr": 0.003,
+   "lr_final": 1e-05,
+   "batch": 512,
+   "pre_steps": 6000,
+   "init_out_scale": 0.1
+  },
+  "contract": {
+   "target_max_radius": {
+    "hk": 7.0,
+    "mesh": 7.0
+   }
+  },
+  "sleep": {
+   "n_new": 16,
+   "old_shift": [
+    0.5,
+    0.75,
+    1.0
+   ],
+   "steps": 3000,
+   "lr": 0.01,
+   "replay_per_cluster": 20,
+   "lam": 0.3,
+   "margins": [
+    0.1,
+    0.5,
+    1.0
+   ]
+  }
+ },
+ "graphs": [
+  {
+   "graph": "hk",
+   "devices": 1000,
+   "max_radius": 12.175543420323446,
+   "step0": {
+    "anchored": {
+     "points": 5000,
+     "consistent": 1.0,
+     "inconsistent_count": 0,
+     "all_stops_at_voronoi_owner": 1.0,
+     "mean_hops": 4.57216,
+     "near_edge_points": 0,
+     "margin_p01": 0.027978479502389925,
+     "margin_min": 0.0015651498546798148,
+     "stop_ties": 0,
+     "exact_ties": 0,
+     "choice_ties": 0
+    },
+    "radial": {
+     "points": 5000,
+     "consistent": 1.0,
+     "inconsistent_count": 0,
+     "all_stops_at_voronoi_owner": 1.0,
+     "mean_hops": 2.99872,
+     "near_edge_points": 0,
+     "margin_p01": 0.008088595841618319,
+     "margin_min": 0.00010683932695165765,
+     "stop_ties": 0,
+     "exact_ties": 0,
+     "choice_ties": 0
+    },
+    "boundary": {
+     "points": 10000,
+     "consistent": 1.0,
+     "inconsistent_count": 0,
+     "all_stops_at_voronoi_owner": 1.0,
+     "mean_hops": 4.21442,
+     "near_edge_points": 712,
+     "margin_p01": 1.7763568394002505e-15,
+     "margin_min": 0.0,
+     "stop_ties": 1755,
+     "exact_ties": 25,
+     "choice_ties": 92,
+     "nan_points_dropped": 0
+    },
+    "random_10k": {
+     "consistent": 1.0,
+     "inconsistent_count": 0
+    },
+    "go": true
+   },
+   "target_radius": {
+    "median": 6.19414836080211,
+    "max": 6.948057292805612
+   },
+   "step1": {
+    "train_acc": 0.9978125,
+    "test_acc": 0.9915625,
+    "test_err_median": 0.17549997190372532,
+    "test_err_p90": 0.5231850430462769,
+    "test_margin_median": 1.050120368653622,
+    "seconds": 14.298671643000034,
+    "numerics": {
+     "nan": 0,
+     "near_edge": 0,
+     "max_radius": 6.9098794678548225,
+     "stop_ne_owner": 0,
+     "stop_ties": 0,
+     "exact_ties": 0,
+     "choice_ties": 0,
+     "nan_steps": 0
+    }
+   },
+   "seconds": 221.75960942500024
+  },
+  {
+   "graph": "mesh",
+   "devices": 1000,
+   "max_radius": 27.110978754315585,
+   "step0": {
+    "anchored": {
+     "points": 5000,
+     "consistent": 1.0,
+     "inconsistent_count": 0,
+     "all_stops_at_voronoi_owner": 1.0,
+     "mean_hops": 16.09388,
+     "near_edge_points": 201,
+     "margin_p01": 0.014035084758388114,
+     "margin_min": 0.0005991644300484822,
+     "stop_ties": 0,
+     "exact_ties": 0,
+     "choice_ties": 0
+    },
+    "radial": {
+     "points": 5000,
+     "consistent": 1.0,
+     "inconsistent_count": 0,
+     "all_stops_at_voronoi_owner": 1.0,
+     "mean_hops": 10.2292,
+     "near_edge_points": 919,
+     "margin_p01": 0.005042148397517519,
+     "margin_min": 0.00011225147766680266,
+     "stop_ties": 0,
+     "exact_ties": 0,
+     "choice_ties": 0
+    },
+    "boundary": {
+     "points": 9804,
+     "consistent": 0.9997960016319869,
+     "inconsistent_count": 2,
+     "all_stops_at_voronoi_owner": 0.9994900040799674,
+     "mean_hops": 15.665340677274582,
+     "near_edge_points": 1352,
+     "margin_p01": 8.881784197001252e-16,
+     "margin_min": 0.0,
+     "stop_ties": 30,
+     "exact_ties": 30,
+     "choice_ties": 536,
+     "nan_points_dropped": 260
+    },
+    "random_10k": {
+     "consistent": 1.0,
+     "inconsistent_count": 0
+    },
+    "go": true
+   },
+   "target_radius": {
+    "median": 5.4945572432828715,
+    "max": 6.993668349390807
+   },
+   "step1": {
+    "train_acc": 0.9996875,
+    "test_acc": 0.99875,
+    "test_err_median": 0.06733106824181084,
+    "test_err_p90": 0.22924317185442447,
+    "test_margin_median": 1.0819769103518375,
+    "seconds": 11.960518942999897,
+    "numerics": {
+     "nan": 0,
+     "near_edge": 0,
+     "max_radius": 7.006407791842687,
+     "stop_ne_owner": 0,
+     "stop_ties": 0,
+     "exact_ties": 0,
+     "choice_ties": 0,
+     "nan_steps": 0
+    }
+   },
+   "seconds": 218.53630477999968
+  }
+ ],
+ "total_seconds": 442.09401881999975
+}

@@ -613,7 +613,7 @@ def main() -> None:
         pd.concat(sl).to_csv(OUT / f"sleep_{tag}.csv", index=False)
         fl = pd.concat([o["flips"] for o in outs if o["flips"] is not None])
         fl.to_csv(OUT / f"flips_{tag}.csv.gz", index=False)
-        plot_flips(fl, pd.concat(sl), HERE / f"flip_vs_margin_{tag}.png")
+        plot_flips(fl, pd.concat(sl), OUT / f"flip_vs_margin_{tag}.png")
     summary = {"seed": seed, "config": cfg, "graphs": [o["res"] for o in outs],
                "total_seconds": time.perf_counter() - t0}
     (OUT / f"summary_{tag}.json").write_text(json.dumps(summary, indent=1, default=float))

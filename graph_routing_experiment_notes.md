@@ -2268,3 +2268,21 @@ instead of every frame (the run should tolerate stale prototypes, since they ada
 slowly), quantize prototype deltas, or drop weight sharing for per-region
 dictionaries; replace the single tree with two embeddings/roots (7f) so one dead
 ancestor cannot cut off a subtree even without repair.
+
+## Phase 7k: routing-stable consolidation - anchoring addresses through "sleep" (2026-12-12)
+
+Code, config and full write-up: `phase7k/` (`run.py`, `config.toml`, `RESULTS.md`).
+Named 7k because 7b is the Delaunay check. Parts of the overlay send *addresses*; a
+device owns its Voronoi cell. Step 0 (go): greedy stops are start-independent on
+100% of 30k random points per graph (hk1k, mesh1k). The only exceptions are float64
+ties exactly on a boundary. Step 1: an MLP R^64 -> H^3 reaches 98-100% routing
+accuracy, but only for target cells at radius <= 7. Deeper cells need ~e^-r output
+precision (the 7h/6i depth wall, on the encoder side). Step 2 (3 seeds): after a
+sleep with 16 new clusters and shifted old means, no anchor (A) flips 19-48% of
+replayed inputs. A distance anchor (B) and a region-margin hinge (C) both stay below
+1%. C allows 2-6x more address drift at the same flip rate, and its hinge fires on
+~1/3 of replay samples per step. But held-out (non-replayed) old inputs flip more
+under a tight hinge (up to 5.8%) than under B (<= 2.5%). New-task cost at
+lambda 0.3: C m=0.1 is within 3 points of A in all 4 cells; B in 2 of 4.
+Dependency note: torch (CPU wheels) added, with a uv override that keeps
+mpmath 1.4.1.
